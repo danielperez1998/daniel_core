@@ -1,0 +1,27 @@
+
+
+---------------------para desarrollar----------------------
+
+-instala componentes de laravel
+composer install
+
+-instala componenetes de node
+npm installnpm install
+
+
+-------------------para produccion---------------------
+
+-instala y compila dependencias de laravel
+composer install --no-dev --optimize-autoloader
+
+-optimiza en cache el codigo de laravel
+php artisan optimize
+
+
+------------------si haces cambios--------------------------
+
+-recarga el cache del codigo de laravel, debes reniciar las consolas del proyecto
+php artisan optimize:clear
+
+-despues de terminar ejecuta
+php artisan optimize
