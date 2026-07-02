@@ -165,7 +165,7 @@
  
     </style>
 </head>
-<body data-id-page ="login-login" style="overflow: auto;" data-bs-theme="light">
+<body data-app="core" data-view="login" style="overflow: auto;" data-bs-theme="light">
     <script>
         oldTheme();
         function oldTheme (){
@@ -192,13 +192,19 @@
     
                     <div style="margin-top: 10px;" class="mb-4 d-flex justify-content-between" >
                         <h2>
-                            Documentos
+                            {{ config('app.name') }}
                         </h2>
                         <h2>
                             <i class="bi bi-archive"></i>
                         </h2>
                     </div>
 
+                    <div class="mb-3">
+                        <label for="origen_usuario" class="form-label">Origen</label>
+                        <select tabindex="1" class="form-select" name="origen_usuario" id="origen_usuario" required>
+                            <option value="">Local</option>
+                        </select>
+                    </div>
                     <div class="mb-3">
                         <label for="login_usuario" class="form-label">Email o usuario</label>
                         <input tabindex="1"  class="form-control" type="text" name="login_usuario" id="login_usuario" required placeholder="Usuario">
@@ -221,25 +227,19 @@
                     <div id="errorView" class="" style="max-width: 1115px; color:red; display: none;">
                         
                     </div>
-
                 </div>
-                
                 <div class="d-flex justify-content-center">
                     <button tabindex="3" type="button" id="btnLogin" class="btn btn-primary w-75">Entrar</button>
                 </div>
-    
             </div>
 
         </div>
         <div class="ColumaFoto" >
             <div class="divFoto d-flex justify-content-end">
-                <img src="/daniel_core/login/aaaaaa.jpg" alt="Mi Imagen">            
+                <img src="/DanielCore/Login/aaaaaa.jpg" alt="Mi Imagen">            
             </div>
         </div>
     </div>
-
-
- 
 
     <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.2/dist/js/bootstrap.bundle.min.js" integrity="sha384-C6RzsynM9kWDrMNeT87bh95OGNyZPhcTNXj1NW7RuBCsyN/o0jlpcV8Qyq46cDfL" crossorigin="anonymous"></script>
     @vite(['resources/css/app.css', 'resources/js/app.js'])

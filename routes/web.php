@@ -2,6 +2,9 @@
 
 use Illuminate\Support\Facades\Route;
 
-Route::get('/', function () {
-    return view('daniel_core.login.login_origin');
+
+//core rutas
+Route::redirect('/', '/core/login');
+Route::get('/core/login', function () {
+    return view('DanielCore.Login.login_origin');
 });
