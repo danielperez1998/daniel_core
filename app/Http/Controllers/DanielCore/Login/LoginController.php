@@ -5,6 +5,7 @@ namespace App\Http\Controllers\DanielCore\Login;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Http\Request;
 use App\Models\DanielCore\Usuario;
+use Illuminate\Support\Facades\Log;
 
 class LoginController
 {
@@ -14,8 +15,7 @@ class LoginController
             /** @var \App\Models\DanielCore\Usuario $user */
 
 
-            $menu = $user->getMenuUser($user->getRoleUser());
-            return redirect($menu[0]["ruta"]);
+            return route("sistemHome");
         
         }else{
 
@@ -31,55 +31,42 @@ class LoginController
     public function loginValidate(Request $request)
     {
 
+        $data = $request->json()->all();
         $modelUsuario = new Usuario();
-        $origin = $modelUsuario->getOrigin($request->input('origen_usuario'));
-        
+        $origin = $modelUsuario->getOrigin($data["origen"]);
+
         if($origin){
+            $user = null;
             if($origin->local){
-
-                $user = Usuario::
-                    where(function ($q) use ($request) {
-                        $q->where('login', $request->input('login_usuario'))
-                            ->orWhere('email', $request->input('login_usuario'));
-                    })
-                    ->where('fk_origin', $request->input('origen_usuario'))
-                    ->first();
-        
-                if($user){
-                    $inputPass = hash('sha256', $request->input('password_usuario'));
-                    $dbPass = bin2hex($user->pass);
-                    if(strcasecmp($inputPass, $dbPass) === 0){
-                        
-                        Auth::login($user);
-        
-                        $actions = $modelUsuario->getActions();
-        
-                        session([
-                            'passDate' => $user->fecha_password,
-                            'actions' => $actions,
-                        ]);
-        
-                        return response()->json([
-                            'message' => "login exitoso",
-                            'redirect' => session()->pull('url.intended', '/'),
-                            'actions' => $actions,
-                        ],200);
-        
-                    }else{
-                        return response()->json([
-                            'message' => "credenciales incorrectas",
-                        ],422);
-                    }
-                }
-
+                $user = $modelUsuario->localLoginValidate($data);
             }else{
-                // logica pesada core
-
+                // logica segun el id de origen todos pueden ser diferentes por lo que no hay standar
+                // aqui mismo puede auto cargar las acciones predeterminadas segun sea necesario
+                // antes de cargar acciones predeterminadas conviene validar que el usuario sea nuevo
+                if($origin->id == 2){
+                    // origen Maestros
+                    $user = $modelUsuario->MaestrosLoginValidate($data,$origin);
+                }              
+                
             }
 
+            if($user){
+                Log::info("aaaaaa");
+                Log::info($user->id);
+                Auth::login($user);
+                $actions = $modelUsuario->getActions($user->id);
+                session([
+                    'passDate' => $user->fecha_password,
+                    'actions' => $actions,
+                ]);
+                return response()->json([
+                    'message' => "login exitoso",
+                    'redirect' => session()->pull('url.intended', '/'),
+                    'actions' => $actions,
+                ],200);
+            }
         }
-
-
+        Log::info("final");
         return response()->json([
             'message' => "credenciales incorrectas",
         ],422);

@@ -65,13 +65,13 @@ function loginController(){
     document.getElementById("btnLogin").onclick = async function (){
         var viewError = document.getElementById("errorView");
         var data = {
-            "origen_usuario" : document.getElementById("origen_usuario").value,
-            "login_usuario" : document.getElementById("login_usuario").value,
-            "password_usuario" : document.getElementById("password_usuario").value,
+            "origen" : document.getElementById("origen_usuario").value,
+            "login" : document.getElementById("login_usuario").value,
+            "pass" : document.getElementById("password_usuario").value,
             "_token" : document.getElementById("_token").value,
         };
         await PantallaCarga(1,document.body);
-        var respuesta = await autoFetch('core/api/loginValidate',data);
+        var respuesta = await autoFetch('api/loginValidate',data);
         if(respuesta.success){
             console.log(respuesta.data);
             return;
