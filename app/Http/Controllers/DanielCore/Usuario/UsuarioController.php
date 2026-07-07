@@ -9,7 +9,7 @@ use Illuminate\Support\Facades\Log;
 
 class UsuarioController extends Controller
 {
-    //
+    //s
 
     public function viewCrudUsuario(){
         Log::info("llego usuarios");
