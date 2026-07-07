@@ -8,7 +8,7 @@ use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Foundation\Auth\User as Authenticatable;
 use Illuminate\Support\Facades\Log;
-
+use App\Models\DanielCore\Group;
 
 class Usuario extends Authenticatable
 {
@@ -43,15 +43,21 @@ class Usuario extends Authenticatable
 
     public function MaestrosLoginValidate($data,$origin){
         //logica de validacion con el usuario externo
-        // se puede auto agregar aqui si hace falta o tirar a fuera
-        Log::info("maestro");
+        // se puede auto agregar aqui si hace falta
+
         $conn = DB::connection("sqlsrv");
+
         $userExterno = $conn->table('usuario')
+            ->join("centro_costo","centro_costo.idcentrocosto","usuario.idcentrocosto")
             ->where(function ($q) use ($data) {
                 $q->where('login_usuario', $data["login"])
                     ->orWhere('mail_usuario', $data["login"]);
             })
             ->where('bloqueado', 0)
+            ->select(
+                "usuario.*",
+                "centro_costo.nombre_centrocosto as nombre_centrocosto",
+            )
             ->first();
 
         if($userExterno){
@@ -64,17 +70,19 @@ class Usuario extends Authenticatable
                     $connPg = DB::connection("pgsql");
 
                     $user = $connPg->transaction(function () use ($connPg,$data,$origin,$userExterno){
-                        $userInterno = Usuario::
-                            where("fk_origin",$origin->id) 
+
+                        $userInterno = Usuario::with("groups")
+                            ->where("fk_origin",$origin->id) 
                             ->where("fk_externo",$userExterno->idusuario)
                             ->get()
                             ->first();
                         
                         if($userInterno){
+
                             return $userInterno;
                         }else{
                             
-                            $connPg->table("user_system_core")->insertOrIgnore([
+                            $connPg->table(config('danielCore.tables.users'))->insertOrIgnore([
                                 "fk_origin" => $origin->id,
                                 "fk_externo" => $userExterno->idusuario,
                                 "nombre" => $userExterno->nombre_usuario,
@@ -83,15 +91,43 @@ class Usuario extends Authenticatable
                                 "local" => false,
                             ]);
 
+
                             $userInterno = Usuario::
                                 where("fk_origin",$origin->id) 
                                 ->where("fk_externo",$userExterno->idusuario)
                                 ->get()
                                 ->first();
+
+                            if($userInterno){
+                                //agrega grupo externo a la tabla de grupos si no existe
+                                $connPg->table(config('danielCore.tables.groups'))->insertOrIgnore([
+                                    "nombre" => $userExterno->nombre_centrocosto,
+                                    "fk_origin" => $origin->id,
+                                    "fk_externo" => $userExterno->idcentrocosto,
+                                ]);
+
+                                // obtiene el grupo insertado o existente
+                                $grupo = $connPg->table(config('danielCore.tables.groups'))
+                                    ->where("fk_origin",$origin->id)
+                                    ->where("fk_externo",$userExterno->idcentrocosto)
+                                    ->get()
+                                    ->first();
                             
+                                // inserta el grupo al usuario si no exite
+                                $connPg->table(config('danielCore.tables.user_group'))->insertOrIgnore([
+                                    "fk_user_core" => $userInterno->id,
+                                    "fk_group" => $grupo->id,
+                                    "fecha" =>  DB::raw("NOW()"),
+                                ]);
+                                
+                                $userInterno->load('groups');
+                            }        
                         }
+
+
                         return $userInterno;
                     });
+
                     return $user;
                 }catch (\Throwable $e) {
                     $mensaje = $e->getMessage();
@@ -101,6 +137,7 @@ class Usuario extends Authenticatable
         }
         return null;
     }
+    
     public function localLoginValidate($data){
 
         $user = Usuario::where(function ($q) use ($data) {
@@ -149,10 +186,10 @@ class Usuario extends Authenticatable
 
     public function getActions($idUss){
 
-        $actions = DB::table('actions')
-            ->join("user_action","actions.id","user_action.fk_action")
+        $actions = DB::table( config('danielCore.tables.actions'))
+            ->join(config('danielCore.tables.user_action'),config('danielCore.tables.actions').".id",config('danielCore.tables.user_action').".fk_action")
             ->where("fk_user",$idUss)
-            ->select("actions.*")
+            ->select(config('danielCore.tables.actions').".*")
             ->get();
 
         $actions->transform(function ($item) {
@@ -166,7 +203,7 @@ class Usuario extends Authenticatable
 
     public function getOrigin($id){
         
-        $origin = DB::table('user_origin')
+        $origin = DB::table(config('danielCore.tables.user_origin'))
             ->where("id",$id)
             ->select("*")
             ->get()
@@ -176,11 +213,24 @@ class Usuario extends Authenticatable
     }
 
     public function getAllOrigin(){
-        $origin = DB::table('user_origin')
+        $origin = DB::table(config('danielCore.tables.user_origin'))
             ->select("*")
             ->get();
 
         return $origin;        
+    }
+
+
+    public function groups()
+    {
+        // eloquent para obtener el grupo automatico
+        return $this->belongsToMany(
+            Group::class,
+            config('danielCore.tables.user_group'),   // tabla pivote
+            'fk_user_core',      // FK del usuario en pivote
+            'fk_group',      // FK del grupo en pivote
+        );
+        
     }
 
 }

@@ -11,8 +11,8 @@ let arrOrigin = JSON.parse(
 console.log(arrOrigin)
 inicio();
 function inicio(){
-
     loginController();
+
 }
 
 function loginController(){
@@ -23,10 +23,6 @@ function loginController(){
         option.textContent = origin.nombre;
         option.value = origin.id;
         originInp.append(option);
-
-        console.log("aaaaaaaaaa")
-        console.log(origin.id)
-
     }
 
     window.addEventListener("storage", function (event) {
@@ -73,16 +69,12 @@ function loginController(){
         await PantallaCarga(1,document.body);
         var respuesta = await autoFetch('api/loginValidate',data);
         if(respuesta.success){
-            console.log(respuesta.data);
-            return;
             localStorage.setItem("login", Date.now());
             viewError.style.display = "none";
             viewError.innerHTML = ``;
-            
             if(respuesta.data.redirect){
                 window.location.href = respuesta.data.redirect;
             }else{
-
                 location.reload();
             }
             setTimeout(async () => {
