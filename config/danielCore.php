@@ -17,6 +17,7 @@ return [
         'user_group' => 'user_group',
         //tokens de sesion para laravel
         'sessions' => 'sessions',
+        'menu' => 'menu',
     ],
 
 ];

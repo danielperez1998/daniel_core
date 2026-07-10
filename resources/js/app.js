@@ -9,7 +9,9 @@ if (app === "core") {
 
     import('./DanielCore/lib/session');
     if(viewJs == "login"){
-        import('./DanielCore/login/login');
+        import('./DanielCore/Login/login');
+    }else if(viewJs == "usuarios"){
+        import('./DanielCore/usuario/usuario');
     }
 }
 

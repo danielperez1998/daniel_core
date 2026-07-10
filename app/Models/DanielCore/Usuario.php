@@ -158,31 +158,21 @@ class Usuario extends Authenticatable
         return null;
     }
 
-    public function getMenuCore(){
+    public function getMenu($idUss){
         
-        $menu = [];
+        $menu = config('danielCore.tables.menu');
+        $action = config('danielCore.tables.actions');
+        $action_user = config('danielCore.tables.user_action');
 
-        $menu []= [
-            "texto" => "Core Home",
-            "ruta" => route("coreHome"),
-            "routeName" => 'coreHome',
-        ];
-
-        return $menu;
-    }
-    public function getMenuSistem(){
+        $menuItem = DB::table($menu)
+            ->join($action_user,"$action_user.fk_action","$menu.fk_action") 
+            ->where("$action_user.fk_user",$idUss)
+            ->select("$menu.*")
+            ->get();
         
-        $menu = [];
-
-        $menu []= [
-            "texto" => "Home",
-            "ruta" => route("sistemHome"),
-            "routeName" => 'sistemHome',
-        ];
-
-        return $menu;
+        
+        return $menuItem;
     }
-
 
     public function getActions($idUss){
 
@@ -200,6 +190,8 @@ class Usuario extends Authenticatable
         return $actions;
 
     }
+
+
 
     public function getOrigin($id){
         
@@ -230,7 +222,29 @@ class Usuario extends Authenticatable
             'fk_user_core',      // FK del usuario en pivote
             'fk_group',      // FK del grupo en pivote
         );
+    }
+
+    public function getAllUser(){
         
+        $users = config('danielCore.tables.users');
+        //$origin = config('danielCore.tables.user_origin');
+        //->join($origin,"$origin.id","$users.fk_origin")
+
+        $allUser = DB::table($users)
+            ->select(
+                "id",
+                "fk_origin",
+                "fk_externo",
+                "nombre",
+                "login",
+                "email",
+                "local",
+                "activo",
+            )
+            ->get();
+
+        return $allUser;
+
     }
 
 }

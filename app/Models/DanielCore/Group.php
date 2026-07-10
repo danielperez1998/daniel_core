@@ -3,6 +3,7 @@
 namespace App\Models\DanielCore;
 
 use Illuminate\Database\Eloquent\Model;
+use Illuminate\Support\Facades\DB;
 
 class Group extends Model
 {
@@ -24,4 +25,17 @@ class Group extends Model
             'fk_user'
         );
     }
+
+    public function getAllGroup(){
+        
+        $group = config('danielCore.tables.groups');
+        //$origin = config('danielCore.tables.user_origin');
+        //->join($origin,"$origin.id","$users.fk_origin")
+
+        $allGroup = DB::table($group)
+            ->select("*")
+            ->get();
+
+        return $allGroup;
+    }    
 }

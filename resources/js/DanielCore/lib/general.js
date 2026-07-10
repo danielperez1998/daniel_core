@@ -245,11 +245,13 @@ export function PantallaCarga(activa,elementoCarga){
  *
  * @param {Array} arrData - Datos utilizados para generar la búsqueda.
  * Cada elemento debe tener la siguiente estructura:
+ * !!!!!!!! importante: en el HtmlNombre el elemento que contenga el texto de busqueda debe tener la clase txtSearch
+ *
  * 
  * {
  *   valor: 1,
  *   nombre: "ejemplo",
- *   HtmlNombre: "&lt;div class='txtSearch'&gt;ejemplo&lt;/div&gt;"
+ *   HtmlNombre: "<div class='txtSearch'>ejemplo</div> <div>icon etc</div>"
  * }
  *
  * @param {string} direccion - Dirección donde se despliega la lista.
@@ -265,7 +267,7 @@ export function PantallaCarga(activa,elementoCarga){
  * }
  */
 
-export function crearInpBuscadorHtml(arrData,direccion){
+export function crearInpBuscadorHtml({arrData, direccion = 'abajo',autoExpand = true}){
     let newElement = document.getElementById("autoCompletHtmlElement").cloneNode(true);
     newElement.removeAttribute('id');
 
@@ -296,69 +298,34 @@ export function crearInpBuscadorHtml(arrData,direccion){
         }
     });
 
-
+  
     inpText.addEventListener("click", function(EventInpt) {
-        
-        var item;
-        var index = 0;
-        var busqueda = this.value;
-        
-        cerrarLista();
-        indexFoco = -1;
-        listContainer.style.display = "";
-
-        for(index = 0; index < arrData.length; index++) {
-            
-            resultIndex = arrData[index]['nombre']
-                .normalize("NFD").replace(/[\u0300-\u036f]/g, "")
-                .toUpperCase()
-                .indexOf(
-                    busqueda
-                        .normalize("NFD").replace(/[\u0300-\u036f]/g, "")
-                        .toUpperCase()
-                );
-            
-            if (resultIndex >= 0) {
-                item = document.createElement("DIV");
-                item.classList.add("autocompleteHtml-item");
-                
-                item.innerHTML = `
-                    ${arrData[index]['HtmlNombre']}
-                    <input type='hidden' value='${arrData[index]['nombre']}'>
-                    <input type='hidden' value='${arrData[index]['valor']}'>
-                `;
-                
-                item.addEventListener("mousedown", function(e) {
-                    inpText.value = this.getElementsByTagName("input")[0].value;
-                    inpSaveId.value = this.getElementsByTagName("input")[1].value;
-                    inpSaveId.dispatchEvent(new Event('change'));
-                    cerrarLista();                        
-                    focoInpText = true;
-                });
-                
-                listResult.appendChild(item);
-                if(inpSaveId.value != ""){ // en caso de que exista valor guardardo el scroll ira a la seleccion
-                    if(inpSaveId.value == arrData[index]['valor']){
-                        focoItem(item);
-                        inpText.select();
-                    }
-                }
-            }
+        if(autoExpand){
+            expandResult(false);
         }
-        //inpText.scrollIntoView({ block: "start", behavior: "auto" });
-
     });
+    
 
-    inpText.addEventListener("input", function(e) { 
+    inpText.addEventListener("input", function(e) {
+        expandResult(true);
+    });
+    
+
+
+    function expandResult(borrar){
+
         var item;
         var index = 0;
-        var busqueda = this.value;
+        var busqueda = inpText.value;
         cerrarLista();
 
         indexFoco = -1;
-        inpSaveId.value = "";
         listContainer.style.display = "";
-        inpSaveId.dispatchEvent(new Event('change'));
+        
+        if(borrar){
+            inpSaveId.value = "";
+            inpSaveId.dispatchEvent(new Event('change'));
+        }
     
         for(index = 0; index < arrData.length; index++) {
             
@@ -370,7 +337,6 @@ export function crearInpBuscadorHtml(arrData,direccion){
                         .normalize("NFD").replace(/[\u0300-\u036f]/g, "")
                         .toUpperCase()
                 );
-
 
             if (resultIndex >= 0) {
                 item = document.createElement("DIV");
@@ -395,10 +361,60 @@ export function crearInpBuscadorHtml(arrData,direccion){
                 });
 
                 listResult.appendChild(item);
+
+                if(inpSaveId.value != ""){ // en caso de que exista valor guardardo el scroll ira a la seleccion
+                    if(inpSaveId.value == arrData[index]['valor']){
+                        focoItem(item);
+                        inpText.select();
+                    }
+                }
+
             }
+        }        
+    }
+
+    function focoItem(item) {
+        if(!item){
+            arrItem = listResult.querySelectorAll(".autocompleteHtml-item");
+
+            if(arrItem.length <= indexFoco){ // si el foco alcaza el maximo vuelve al inicio
+                indexFoco = 0;
+            }
+            if(indexFoco < 0){ // si el foco alcanza el minimo va hasta el final
+                indexFoco = arrItem.length - 1;
+            }
+            arrItem[indexFoco].scrollIntoView({ block: "nearest", behavior: "auto" });
+            arrItem[indexFoco].classList.add("autocomplete-active");
+
+        }else{
+            indexFoco = Array.from(listResult.children).indexOf(item);
+            item.scrollIntoView({ block: "nearest", behavior: "auto" });
+            item.classList.add("autocomplete-active");
+        }
+    }
+
+    function quitarFocoItem() {
+        arrItem = listResult.querySelectorAll(".autocompleteHtml-item");
+        arrItem[indexFoco].classList.remove("autocomplete-active");
+    }
+    
+    function cerrarLista() {
+        listResult.innerHTML = "";
+        listContainer.style.display = "none";
+    }
+
+    inpText.addEventListener("blur", function (e) {
+        if(focoInpText){
+            inpText.focus();
+            focoInpText = false;
+        }
+        if(!isClickingInside){
+            cerrarLista();
+        }else{
+            inpText.focus();
         }
     });
-    
+
     inpText.addEventListener("keydown", function(e) {//  para manejar los item con el teclado        
         
         if(listResult.firstElementChild){// para saber si existe lista
@@ -451,49 +467,7 @@ export function crearInpBuscadorHtml(arrData,direccion){
                 cerrarLista();
             }
         }
-    });
-
-    function focoItem(item) {
-        if(!item){
-            arrItem = listResult.querySelectorAll(".autocompleteHtml-item");
-
-            if(arrItem.length <= indexFoco){ // si el foco alcaza el maximo vuelve al inicio
-                indexFoco = 0;
-            }
-            if(indexFoco < 0){ // si el foco alcanza el minimo va hasta el final
-                indexFoco = arrItem.length - 1;
-            }
-            arrItem[indexFoco].scrollIntoView({ block: "nearest", behavior: "auto" });
-            arrItem[indexFoco].classList.add("autocomplete-active");
-
-        }else{
-            indexFoco = Array.from(listResult.children).indexOf(item);
-            item.scrollIntoView({ block: "nearest", behavior: "auto" });
-            item.classList.add("autocomplete-active");
-        }
-    }
-
-    function quitarFocoItem() {
-        arrItem = listResult.querySelectorAll(".autocompleteHtml-item");
-        arrItem[indexFoco].classList.remove("autocomplete-active");
-    }
-    
-    function cerrarLista() {
-        listResult.innerHTML = "";
-        listContainer.style.display = "none";
-    }
-
-    inpText.addEventListener("blur", function (e) {
-        if(focoInpText){
-            inpText.focus();
-            focoInpText = false;
-        }
-        if(!isClickingInside){
-            cerrarLista();
-        }else{
-            inpText.focus();
-        }
-    });
+    });    
 
     return {'elemento' : newElement,"inpTexto" : inpText,'saveId' : inpSaveId} ;
 }

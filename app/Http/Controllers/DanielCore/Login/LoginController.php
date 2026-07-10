@@ -53,16 +53,21 @@ class LoginController
                 Auth::login($user);
 
                 $actions = $modelUsuario->getActions($user->id);
+                $menu = $modelUsuario->getMenu($user->id);
                 
                 session([
                     'passDate' => $user->fecha_password,
                     'actions' => $actions,
+                    'menu' => $menu,
                 ]);
+
+                
                 
                 return response()->json([
                     'message' => "login exitoso",
                     'redirect' => session()->pull('url.intended', '/'),
                     'actions' => $actions,
+                    'menu' => $menu,
                 ],200);
             }
         }
