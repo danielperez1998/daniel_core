@@ -469,7 +469,11 @@ export function crearInpBuscadorHtml({arrData, direccion = 'abajo',autoExpand = 
         }
     });    
 
-    return {'elemento' : newElement,"inpTexto" : inpText,'saveId' : inpSaveId} ;
+    return {
+        'elemento' : newElement,
+        "inpTexto" : inpText,
+        'saveId' : inpSaveId
+    };
 }
 
 

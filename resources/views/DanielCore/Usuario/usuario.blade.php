@@ -507,6 +507,15 @@
             color: var(--letraColor2)
         }
 
+        .txtGrupo {
+            display: inline-block;
+            max-width: 200px;
+            overflow: hidden;
+            text-overflow: ellipsis;
+            white-space: nowrap;
+            vertical-align: middle;
+        }
+
     </style>
     <script src="https://code.jquery.com/jquery-4.0.0.min.js"></script>
 
@@ -621,12 +630,12 @@
     </nav>  
          
     
-    <div class="modal fade" id="modalEditRoles" tabindex="-1" aria-labelledby="modalEditRolesLabel" aria-hidden="true">
-        <div class="modal-dialog modal-dialog-scrollable modal-xl modal-fullheight">
+    <div class="modal fade" id="modalEditar" tabindex="-1" aria-labelledby="modalEditarLabel" aria-hidden="true">
+        <div class="modal-dialog modal-dialog-scrollable modal-lg modal-fullheight">
             <div class="modal-content">
                 <div class="modal-header">
                     <h1 style="margin-left: 10px;" class="modal-title fs-5">
-                        Editar Roles
+                        Editar
                     </h1>
                     <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal" aria-label="Close"></button>
                 </div>
@@ -771,6 +780,7 @@
     </div> 
 
 
+
     <div class="h-100 d-flex flex-column">
         <div style="height: 65.45px; width: 100%; min-width: 100%; min-height:65.45px;">
         </div>
@@ -796,10 +806,20 @@
                         <div class="" style="max-width: 450px; min-width: 150px; width: 100%;">
                             <div class="containerSearch">
 
+                                <section style="width: 100%;" class="autocompleteHtml">
+                                    <input class="form-control" type="text" autocomplete="off" placeholder="Buscar usuario">
+                                    <input type="hidden" value="">
+                                    <div class="autocompleteHtml-listcontainer abajo" style="display:none;">
+                                        <div class="autocompleteHtml-scroll" tabindex="-1">
+                                            <div class="autocompleteHtml-list"></div>
+                                        </div>
+                                    </div>
+                                </section>
+
                             </div>
                         </div>
                         <div class="">
-                            <button class="btn btn-secondary">Buscar</button>
+                            <button class="btnSearch btn btn-secondary">Buscar</button>
                         </div>
                     </div>
 
@@ -834,7 +854,7 @@
                                         </div>
                                     </th>
                                     <th scope="col" style="color: var(--letraColor4);">Correo</th>
-                                    <th scope="col" style="text-align: center; color: var(--letraColor4);">Permisos</th>
+                                    <th scope="col" style="color: var(--letraColor4);">Grupo</th>
                                     <th scope="col" style="color: var(--letraColor4); width: 20px;"></th>
                                 </tr>
                             </thead>
@@ -897,9 +917,9 @@
                             <span class="nameEmail">dperez@grupovaldivieso.cl</span>
                         </td>
 
-                        <td class="viewRoles" style="text-align: center;vertical-align: middle; white-space: nowrap; color: var(--letraColor2);">
-                            <i class="bi bi-shield"></i>
-                            <span class="txtRoles">2</span>
+                        <td class="viewGrupo" style="vertical-align: middle; white-space: nowrap; color: var(--letraColor2);">
+                            <i class="bi bi-building-fill"></i>
+                            <span class="txtGrupo">2</span>
                         </td>
 
                         <td class="noHover" style="vertical-align: middle; white-space: nowrap;">
@@ -914,9 +934,9 @@
 
                                     <ul class="dropdown-menu">
                                         <li>
-                                            <button class="btnRoles dropdown-item">
+                                            <button class="btnEditar dropdown-item">
                                                 <i class="bi bi-pencil-square me-2"></i>
-                                                Editar permisos
+                                                Editar
                                             </button>
                                         </li>                                       
                                     </ul>

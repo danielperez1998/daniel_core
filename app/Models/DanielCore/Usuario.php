@@ -227,6 +227,10 @@ class Usuario extends Authenticatable
     public function getAllUser(){
         
         $users = config('danielCore.tables.users');
+
+        $group = config('danielCore.tables.groups');
+        $user_group = config('danielCore.tables.user_group');
+      
         //$origin = config('danielCore.tables.user_origin');
         //->join($origin,"$origin.id","$users.fk_origin")
 
@@ -242,9 +246,29 @@ class Usuario extends Authenticatable
                 "activo",
             )
             ->get();
+        
+        $ids = $allUser->pluck("id");
+        
+        $userGroup = DB::table($user_group)
+            ->join($group,"$group.id","$user_group.fk_group")
+            ->whereIn("$user_group.fk_user_core",$ids)
+            ->select(
+                "$group.id",
+                "$group.nombre",
+                "$group.fk_origin",
+                "$group.fk_externo",
+                "$user_group.fecha",
+                "$user_group.fk_user_core"
+            )
+            ->get()
+            ->groupBy("fk_user_core");
+
+
+        foreach($allUser as $u){
+            $u->groups = $userGroup[$u->id] ?? collect();
+        }
 
         return $allUser;
-
     }
 
 }
