@@ -301,7 +301,6 @@
             background-color: var(--bs-body-bg);
             border-radius: 15px;
             border: 1px solid var(--bordeColor);
-            padding: 10px;
         }
 
         .form-check-input[type="radio"] {
@@ -651,38 +650,76 @@
                         <div class="card-body">
                             <div class="row">
                                 <div class="col-4 fw-bold text-secondary">
+                                    Origen
+                                </div>
+                                <div class="viewOrigen col-8">...</div>
+                            </div>
+                            <div class="row">
+                                <div class="col-4 fw-bold text-secondary">
                                     Login
                                 </div>
-                                <div class="viewLogin col-8">BeneficiosCajaCompensación.pdf</div>
+                                <div class="viewLogin col-8">...</div>
                             </div>
 
                             <div class="row">
                                 <div class="col-4 fw-bold text-secondary">
                                     Nombre
                                 </div>
-                                <div class="viewNombre col-8">8.9 MB</div>
+                                <div class="viewNombre col-8">...</div>
                             </div>
 
                             <div class="row">
                                 <div class="col-4 fw-bold text-secondary">
                                     Email
                                 </div>
-                                <div class="viewEmail col-8">pdf</div>
+                                <div class="viewEmail col-8">...</div>
                             </div>                          
                             <div class="row">
                                 <div class="col-4 fw-bold text-secondary">
-                                    Centro costo
+                                    Grupo
                                 </div>
-                                <div class="viewDep col-8">pdf</div>
+                                <div class="viewGrupo col-8">...</div>
                             </div>                       
                         </div>
                     </div>
 
                     <div class="mt-3" >
-                        <div class="p-1">
-                            <span>Roles</span>
+
+                        <div class="d-flex gap-2">
+                            <div class="input-group mb-2" style="max-width: 350px">
+                                <input type="text" class="inpSearchGroup form-control"  placeholder="buscar Grupo">
+                                <span class="input-group-text">
+                                    <i class="bi bi-search"></i>
+                                </span>
+                            </div>
+                            <div>
+                                <button class="btnFiltroGroup btn btn-secondary d-none">
+                                    <i class="bi bi-funnel"></i>
+                                </button>
+                            </div>
                         </div>
-                        <div class="rolesContainer contenedorRadioButton" style="max-width: none !important; ">
+
+                        <div class="groupContainer contenedorRadioButton p-3" style="max-width: none !important; min-height: 150px ">
+    
+                        </div>
+                    </div>
+                    <div class="mt-3" >
+
+                        <div class="d-flex gap-2">
+                            <div class="input-group mb-2" style="max-width: 350px">
+                                <input type="text" class="inpSearchAction form-control"  placeholder="buscar Accion">
+                                <span class="input-group-text">
+                                    <i class="bi bi-search"></i>
+                                </span>
+                            </div>
+                            <div>
+                                <button class="btnFiltroAction btn btn-secondary d-none">
+                                    <i class="bi bi-funnel"></i>
+                                </button>
+                            </div>
+                        </div>
+
+                        <div class="actionContainer contenedorRadioButton p-3" style="max-width: none !important; min-height: 150px ">
     
                         </div>
                     </div>
@@ -844,7 +881,7 @@
                             </div>
 
                         </div>
-                        <table id="tablaFileResult" class="fade table table-hover show">
+                        <table id="tablaFileResult" class="table table-hover">
                             <thead class="">
                                 <tr class="Encabezado">
                                     <th scope="col" style="color: var(--letraColor4);">
@@ -858,7 +895,7 @@
                                     <th scope="col" style="color: var(--letraColor4); width: 20px;"></th>
                                 </tr>
                             </thead>
-                            <tbody id="bodyDocs" class="">
+                            <tbody id="bodyDocs" class="fade">
                                 <tr class="emptyRow">
                                     <td><br></td>
                                     <td></td>

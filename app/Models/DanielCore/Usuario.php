@@ -271,4 +271,83 @@ class Usuario extends Authenticatable
         return $allUser;
     }
 
+    public function getDataUserEdit($id){
+        $dataReturn = [
+            "val" => false,
+            "usuario" => null,
+        ];
+
+        $userTable = config('danielCore.tables.users');
+        $groupTable = config('danielCore.tables.groups');
+        $user_groupTable = config('danielCore.tables.user_group');
+        $originTable = config('danielCore.tables.user_origin');
+
+        $actionTable = config('danielCore.tables.actions');
+        $userActionTable = config('danielCore.tables.user_action');
+
+        $userData = DB::table($userTable)
+            ->select(
+                "id",
+                "fk_origin",
+                "fk_externo",
+                "nombre",
+                "login",
+                "email",
+                "local",
+                "activo",
+            )
+            ->where("id",$id)
+            ->get()
+            ->first();
+
+        if($userData){
+            
+            $origin = DB::table($originTable)
+                ->where("id",$userData->fk_origin)
+                ->get()
+                ->first();
+
+            $userData->origin = $origin;
+
+            $userGroup = DB::table($user_groupTable)
+                ->join($groupTable,"$groupTable.id","$user_groupTable.fk_group")
+                ->where("$user_groupTable.fk_user_core",$userData->id)
+                ->select(
+                    "$groupTable.id",
+                    "$groupTable.nombre",
+                    "$groupTable.fk_origin",
+                    "$groupTable.fk_externo",
+                    "$user_groupTable.fecha",
+                    "$user_groupTable.fk_user_core"
+                )
+                ->get();
+
+            $userData->groups = $userGroup;
+
+
+            $userAction = DB::table($userActionTable)
+                ->join($actionTable,"$userActionTable.fk_action","$actionTable.id")
+                ->where("$userActionTable.fk_user",$userData->id)
+                //->where("$actionTable.core",false)
+                ->select(
+                    "$userActionTable.id as id_user_action",
+                    "$actionTable.id",
+                    "$actionTable.nombre",
+                    "$actionTable.nombre_rol",
+                    "$actionTable.config",
+                    "$userActionTable.fecha"
+                )
+                ->get();
+
+            $userData->actions = $userAction;
+
+
+            $dataReturn["usuario"] = $userData;
+            $dataReturn["val"] = true;
+
+        }
+
+        return $dataReturn;
+    }
+
 }

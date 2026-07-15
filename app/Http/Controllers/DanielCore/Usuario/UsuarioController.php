@@ -11,6 +11,23 @@ use Illuminate\Support\Facades\Log;
 class UsuarioController extends Controller
 {
     //s
+    public function getDataUserEdit(Request $request){
+
+
+        $data = $request->json()->all();
+
+        $modelUsuario = new Usuario();
+        $result = $modelUsuario->getDataUserEdit($data["id"]);
+
+        if($result["val"]){
+            return response()->json($result["usuario"],200);
+        }else{
+            return response()->json([
+                "message" => ""
+            ],404);
+        }
+
+    }
 
     public function getDataUserCrud(){
         

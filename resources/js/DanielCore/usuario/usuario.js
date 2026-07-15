@@ -6,9 +6,13 @@ import {} from "../lib/session";
 let globalUser = [];
 let globalGroup = [];
 
+const arrActions = JSON.parse(
+    document.getElementById('arrActions-data').textContent
+);
+
+
 const ActView = {
     "userRow" : null,
-
 }
 
 const modalEditar = document.getElementById('modalEditar');
@@ -22,14 +26,10 @@ modalEditar.addEventListener('hidden.bs.modal', function (event) {
                 }
             )
         );
-
     }
 });
 
 modalEditar.addEventListener('show.bs.modal', function (event) {
-    console.log("aaaaa")
-    console.log(ActView.userRow)
-    console.log("aaaaa")
     if(ActView.userRow){
         ActView.userRow.dispatchEvent(
             new CustomEvent(
@@ -60,6 +60,9 @@ async function inicio(){
 
     document.dispatchEvent(new CustomEvent("loadUserSearch"));
     listarAllUser();
+
+    console.log(arrActions);
+    $(document.getElementById("modalEditar")).modal("show");
 }
 
 
@@ -174,13 +177,12 @@ async function getDataCrud(){
         globalGroup = respuesta.data.groups;
 
         for(var u of globalUser){
-            var strGroup = "";
-            for(var g of u.groups){
-                strGroup += g.nombre + " ";
-            }
+            var strGroup = u.groups.map(g => g.nombre).join(", ");
+
             u.view = true;
             u.strSearch = u.nombre + " " + u.email + " " + u.login + " " + strGroup;
         }
+
         console.log(globalUser);
         console.log(globalGroup);
     }else{
@@ -192,9 +194,11 @@ async function getDataCrud(){
 function listarAllUser(){
     let template = document.getElementById("plantillas").querySelector(".viewUserRow");
     let tableBody = document.getElementById("bodyDocs");
-    tableBody.innerHTML = "";
-    for(let user of globalUser){
 
+    tableBody.innerHTML = "";
+    tableBody.classList.remove("show");
+    
+    for(let user of globalUser){
         if(user.view == true){
             let view = template.cloneNode(true);
             renderUser(view,user);
@@ -202,9 +206,15 @@ function listarAllUser(){
             tableBody.append(view);
         }
     }
+
+    setTimeout(() =>{
+        tableBody.classList.add("show");
+    },200);
+
 }
 
 function renderUser(view,user){
+
     view.querySelector(".nameUser").textContent = user.nombre;
     view.querySelector(".nameEmail").textContent = user.email;
 
@@ -213,6 +223,7 @@ function renderUser(view,user){
     
     view.querySelector(".txtGrupo").textContent = strGrupo;
     view.querySelector(".viewGrupo").title = strGrupo;
+
 }
 
 function actionUser(view,user){
@@ -285,20 +296,265 @@ async function editarUserController(){
     let modal = document.getElementById("modalEditar");
     let view = null;
     let user = null;
-
     let userData = null;
+
+
+    let form = {
+
+        "group" : [],
+        "action" : [],
+    }
 
     document.addEventListener("openEdit",async (e)=>{
         view = e.detail.view;
         user = e.detail.user;
 
+
+        form.group.length = 0;
+        form.action.length = 0;
+
         PantallaCarga(1,document.body);
-        var respuesta = await autoFetch("api/getDataUserCrud",{
+        var respuesta = await autoFetch("api/getDataUserEdit",{
+            "id" : user.id,
             "_token" : document.getElementById("csrf_token").value,
         });
         PantallaCarga(0,document.body);
 
-        $(modal).modal("show");
+        if(respuesta.success){
+            
+            Object.assign(user, respuesta.data);// conserva la referencia
+            user.view = true;
+            var strGrupo = user.groups.map(g => g.nombre).join(", ");
+            user.strSearch = user.nombre + " " + user.email + " " + user.login + " " + strGrupo;
+
+            renderUser(view,user);
+
+            modal.querySelector(".viewOrigen").textContent = user.origin.nombre;
+            modal.querySelector(".viewLogin").textContent = user.login;
+            modal.querySelector(".viewNombre").textContent = user.nombre;
+            modal.querySelector(".viewEmail").textContent = user.email;
+            modal.querySelector(".viewGrupo").textContent = `[ ${strGrupo} ]`;
+            
+
+            listarGroupEdit();
+            listarActionEdit();
+            $(modal).modal("show");
+        }else{
+
+            await showAlert({title : "Error", message : respuesta.message});
+            view.dispatchEvent(new CustomEvent("resaltarOff", 
+                    {
+                        detail : {}                 
+                    }
+                )
+            );
+
+        }
     });
-    
+
+    modal.querySelector(".inpSearchGroup").addEventListener("input",(e)=>{
+        var arrViewGroup = modal.querySelector(".groupContainer").querySelectorAll(".form-check");
+        var valFiltro = false;
+        for(var v of arrViewGroup){
+            var vTxt = v.innerText;
+            var resultIndex = vTxt
+                .normalize("NFD").replace(/[\u0300-\u036f]/g, "")
+                .toUpperCase()
+                .indexOf(
+                    e.target.value
+                        .normalize("NFD").replace(/[\u0300-\u036f]/g, "")
+                        .toUpperCase()
+                );
+            v.classList.remove("d-none")
+            if(resultIndex == -1){
+                v.classList.add("d-none");
+                valFiltro = true;
+            }
+        }
+
+        if(valFiltro){
+            modal.querySelector(".btnFiltroGroup").classList.remove("d-none");
+        }else{
+            modal.querySelector(".btnFiltroGroup").classList.add("d-none");
+        }
+    });
+
+    modal.querySelector(".btnFiltroGroup").onclick = function(){
+        var arrViewGroup = modal.querySelector(".groupContainer").querySelectorAll(".form-check");
+        for(var v of arrViewGroup){
+            v.classList.remove("d-none");
+        }
+        modal.querySelector(".btnFiltroGroup").classList.add("d-none");
+        modal.querySelector(".inpSearchGroup").focus();
+    }
+
+    function listarGroupEdit(){
+        modal.querySelector(".groupContainer").innerHTML = "";
+        for(let g of globalGroup){
+            let d = document.createElement("div");
+            d.classList.add("form-check");
+            d.innerHTML = `
+                <label class="form-check-label">
+                    <input class="inpGroup form-check-input" type="checkbox">
+                    ${g.nombre}
+                </label>
+            `; 
+            
+            let inpCheck = d.querySelector(".inpGroup");
+            let gUser = user.groups.find(gu => gu.id == g.id);
+            if(gUser){
+                inpCheck.checked = true;
+            }
+            inpCheck.onchange = function(){
+                //elimina el existente
+                var gForm = form.group.find(gf => gf.id == g.id);
+                if(gForm){
+                    var index = form.group.indexOf(gForm);
+                    form.group.splice(index,1); 
+                }
+                //crea la action y cancela si es redundante
+                var gValue = structuredClone(g);
+                if(inpCheck.checked){
+                    gValue.action = "add";
+                    if(gUser){
+                        return;
+                    }
+                }else{
+                    gValue.action = "remove";
+                    if(!gUser){
+                        return;
+                    } 
+                }
+                form.group.push(gValue);
+            }
+
+            modal.querySelector(".groupContainer").append(d);
+        }
+
+    }
+
+
+
+    /*
+    modal.querySelector(".inpSearchGroup").addEventListener("input",(e)=>{
+        var arrViewGroup = modal.querySelector(".groupContainer").querySelectorAll(".form-check");
+        var valFiltro = false;
+        for(var v of arrViewGroup){
+            var vTxt = v.innerText;
+            var resultIndex = vTxt
+                .normalize("NFD").replace(/[\u0300-\u036f]/g, "")
+                .toUpperCase()
+                .indexOf(
+                    e.target.value
+                        .normalize("NFD").replace(/[\u0300-\u036f]/g, "")
+                        .toUpperCase()
+                );
+            v.classList.remove("d-none")
+            if(resultIndex == -1){
+                v.classList.add("d-none");
+                valFiltro = true;
+            }
+        }
+
+        if(valFiltro){
+            modal.querySelector(".btnFiltroGroup").classList.remove("d-none");
+        }else{
+            modal.querySelector(".btnFiltroGroup").classList.add("d-none");
+        }
+    });
+
+    modal.querySelector(".btnFiltroGroup").onclick = function(){
+        var arrViewGroup = modal.querySelector(".groupContainer").querySelectorAll(".form-check");
+        for(var v of arrViewGroup){
+            v.classList.remove("d-none");
+        }
+        modal.querySelector(".btnFiltroGroup").classList.add("d-none");
+        modal.querySelector(".inpSearchGroup").focus();
+    }
+    */
+
+    function listarActionEdit(){
+
+        modal.querySelector(".actionContainer").innerHTML = "";
+
+        arrActions.sort((a, b) => 
+            a.nombre_rol.localeCompare(b.nombre_rol) ||
+            a.nombre.localeCompare(b.nombre)        
+        );
+       
+        
+        var lastRol = null;
+        
+        let rolC = null;                                               
+        for(let a of arrActions){
+
+            if(a.nombre_rol != lastRol){
+                rolC = document.createElement("div");
+                rolC.innerHTML = `
+                    <div>
+                        <span>- </span>
+                        <span>${a.nombre_rol[0].toUpperCase() + a.nombre_rol.slice(1)}</span>
+                    </div> 
+                    <div class="subActionContainer mt-1 ps-2">
+                    
+                    </div>
+                `;
+                modal.querySelector(".actionContainer").append(rolC);
+            }
+
+            if(rolC){
+                let d = document.createElement("div");
+                d.classList.add("form-check");
+                d.innerHTML = `
+                    <label class="form-check-label">
+                        <input class="inpAction form-check-input" type="checkbox">
+                        ${a.nombre}
+                    </label>
+                `; 
+
+                let inpCheck = d.querySelector(".inpAction");
+
+                let aUser = user.actions.find(au => au.id == a.id);
+                if(aUser){
+                    inpCheck.checked = true;
+                }
+                
+                inpCheck.onchange = function(){
+                  
+                    var aForm = form.action.find(af => af.id == a.id);
+                    if(aForm){
+                        var index = form.action.indexOf(aForm);
+                        form.action.splice(index,1); 
+                    }
+                    //crea la action y cancela si es redundante
+                    var aValue = structuredClone(a);
+                    if(inpCheck.checked){
+                        aValue.action = "add";
+                        if(aUser){
+                            return;
+                        }
+                    }else{
+                        aValue.action = "remove";
+                        if(!aUser){
+                            return;
+                        } 
+                    }
+                    form.action.push(aValue);             
+                    console.log(form.action);
+                }
+                rolC.querySelector(".subActionContainer").append(d);
+            }
+
+            lastRol = a.nombre_rol;
+
+
+            
+
+        }
+
+    }    
+
+
+
+
 }
