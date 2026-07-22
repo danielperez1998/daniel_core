@@ -435,12 +435,12 @@ async function editarUserController(){
 
 
 
-    /*
-    modal.querySelector(".inpSearchGroup").addEventListener("input",(e)=>{
-        var arrViewGroup = modal.querySelector(".groupContainer").querySelectorAll(".form-check");
-        var valFiltro = false;
-        for(var v of arrViewGroup){
-            var vTxt = v.innerText;
+    
+    modal.querySelector(".inpSearchAction").addEventListener("input",(e)=>{
+
+        var arrViewAction = modal.querySelector(".actionContainer").querySelectorAll(".actionLabel");
+        for(var a of arrViewAction){
+            var vTxt = a.innerText;
             var resultIndex = vTxt
                 .normalize("NFD").replace(/[\u0300-\u036f]/g, "")
                 .toUpperCase()
@@ -449,29 +449,46 @@ async function editarUserController(){
                         .normalize("NFD").replace(/[\u0300-\u036f]/g, "")
                         .toUpperCase()
                 );
-            v.classList.remove("d-none")
+            a.parentElement.classList.remove("d-none")
             if(resultIndex == -1){
-                v.classList.add("d-none");
-                valFiltro = true;
+                a.parentElement.classList.add("d-none");
             }
         }
 
-        if(valFiltro){
-            modal.querySelector(".btnFiltroGroup").classList.remove("d-none");
-        }else{
-            modal.querySelector(".btnFiltroGroup").classList.add("d-none");
+        var arrViewRol = modal.querySelector(".actionContainer").querySelectorAll(".rolLabel");
+        for(var a of arrViewRol){
+            var vTxt = a.innerText;
+            var resultIndex2 = vTxt
+                .normalize("NFD").replace(/[\u0300-\u036f]/g, "")
+                .toUpperCase()
+                .indexOf(
+                    e.target.value
+                        .normalize("NFD").replace(/[\u0300-\u036f]/g, "")
+                        .toUpperCase()
+                );
+            if(resultIndex2 > -1){
+                var arrSubAction = a.parentElement.querySelector(".subActionContainer").querySelectorAll(".form-check");
+                Array.from(arrSubAction).forEach(vA => vA.classList.remove("d-none"));
+            }
         }
-    });
 
-    modal.querySelector(".btnFiltroGroup").onclick = function(){
-        var arrViewGroup = modal.querySelector(".groupContainer").querySelectorAll(".form-check");
-        for(var v of arrViewGroup){
-            v.classList.remove("d-none");
+        var noView = modal.querySelector(".actionContainer").querySelectorAll(".d-none");
+        if(noView.length > 0){
+            modal.querySelector(".btnFiltroAction").classList.remove("d-none");
+        }else{
+            modal.querySelector(".btnFiltroAction").classList.add("d-none");
+        }
+    }); 
+
+    modal.querySelector(".btnFiltroAction").onclick = function(){
+        var arrViewAction = modal.querySelector(".actionContainer").querySelectorAll(".d-none");
+        for(var a of arrViewAction){
+            a.classList.remove("d-none");
         }
         modal.querySelector(".btnFiltroGroup").classList.add("d-none");
-        modal.querySelector(".inpSearchGroup").focus();
+        modal.querySelector(".inpSearchAction").focus();
     }
-    */
+    
 
     function listarActionEdit(){
 
@@ -491,13 +508,13 @@ async function editarUserController(){
             if(a.nombre_rol != lastRol){
                 rolC = document.createElement("div");
                 rolC.innerHTML = `
-                    <div>
+                    <div class="actionGroup">
                         <span>- </span>
-                        <span>${a.nombre_rol[0].toUpperCase() + a.nombre_rol.slice(1)}</span>
+                        <span data-tipo="groupAction" class="rolLabel">${a.nombre_rol[0].toUpperCase() + a.nombre_rol.slice(1)}</span>
+                        <div class="subActionContainer mt-1 ps-2">
+                        
+                        </div>
                     </div> 
-                    <div class="subActionContainer mt-1 ps-2">
-                    
-                    </div>
                 `;
                 modal.querySelector(".actionContainer").append(rolC);
             }
@@ -506,7 +523,7 @@ async function editarUserController(){
                 let d = document.createElement("div");
                 d.classList.add("form-check");
                 d.innerHTML = `
-                    <label class="form-check-label">
+                    <label data-tipo="action" class="actionLabel form-check-label">
                         <input class="inpAction form-check-input" type="checkbox">
                         ${a.nombre}
                     </label>
@@ -524,18 +541,20 @@ async function editarUserController(){
                     var aForm = form.action.find(af => af.id == a.id);
                     if(aForm){
                         var index = form.action.indexOf(aForm);
-                        form.action.splice(index,1); 
+                        form.action.splice(index,1);
                     }
                     //crea la action y cancela si es redundante
                     var aValue = structuredClone(a);
                     if(inpCheck.checked){
                         aValue.action = "add";
                         if(aUser){
+                            console.log(form.action);
                             return;
                         }
                     }else{
                         aValue.action = "remove";
                         if(!aUser){
+                            console.log(form.action);
                             return;
                         } 
                     }
@@ -544,13 +563,10 @@ async function editarUserController(){
                 }
                 rolC.querySelector(".subActionContainer").append(d);
             }
-
             lastRol = a.nombre_rol;
-
-
-            
-
         }
+
+
 
     }    
 

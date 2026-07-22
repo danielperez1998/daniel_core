@@ -3,6 +3,7 @@
 namespace App\Http\Controllers\DanielCore\Usuario;
 
 use App\Http\Controllers\Controller;
+use App\Models\DanielCore\Actions;
 use App\Models\DanielCore\Group;
 use Illuminate\Http\Request;
 use App\Models\DanielCore\Usuario;
@@ -45,10 +46,11 @@ class UsuarioController extends Controller
     public function viewCrudUsuario(){
         
         $modelUsuario = new Usuario();
+        $modelAction = new Actions();
         $origins = $modelUsuario->getAllOrigin();
+        $actions = $modelAction->getAllActions();
   
 
-        $actions = session('actions');
         $menu = session('menu');        
 
         return view('DanielCore.Usuario.usuario',[

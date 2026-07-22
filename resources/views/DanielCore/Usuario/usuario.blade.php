@@ -687,7 +687,7 @@
 
                         <div class="d-flex gap-2">
                             <div class="input-group mb-2" style="max-width: 350px">
-                                <input type="text" class="inpSearchGroup form-control"  placeholder="buscar Grupo">
+                                <input type="text" class="inpSearchGroup form-control"  placeholder="Buscar Grupo">
                                 <span class="input-group-text">
                                     <i class="bi bi-search"></i>
                                 </span>
@@ -707,7 +707,7 @@
 
                         <div class="d-flex gap-2">
                             <div class="input-group mb-2" style="max-width: 350px">
-                                <input type="text" class="inpSearchAction form-control"  placeholder="buscar Accion">
+                                <input type="text" class="inpSearchAction form-control"  placeholder="Buscar Accion">
                                 <span class="input-group-text">
                                     <i class="bi bi-search"></i>
                                 </span>
@@ -719,8 +719,18 @@
                             </div>
                         </div>
 
-                        <div class="actionContainer contenedorRadioButton p-3" style="max-width: none !important; min-height: 150px ">
-    
+                        <div class="contenedorRadioButton" 
+                            style="
+                            max-width: none !important;
+                            height:400px;
+                            display:flex;
+                            flex-direction:column;
+                            overflow:hidden;
+                        ">
+                            <div class="actionContainer p-3" style="            flex:1;
+            overflow:auto;">
+
+                            </div>
                         </div>
                     </div>
 
