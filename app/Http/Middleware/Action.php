@@ -14,16 +14,21 @@ class Action
      *
      * @param  Closure(Request): (Response)  $next
      */
-    public function handle(Request $request, Closure $next,int $actionId): Response
+    public function handle(Request $request, Closure $next, int $actionId): Response
     {
+        $available = $this->isActionAvailable($actionId, $request);
 
+        if (! $available) {
 
-        // Aquí validas si la acción está disponible
-        $available = $this->isActionAvailable($actionId,$request);
+            if ($request->expectsJson()) {
+                return response()->json([
+                    'message' => 'Acción no disponible.',
+                ], 403);
+            }
 
-        if(!$available) {
-            response()->view('errors.403', [
+            return response()->view('DanielCore.Error.error_view', [
                 'message' => 'Acción no disponible.',
+                'code' => 403,
             ], 403);
         }
 
@@ -32,9 +37,27 @@ class Action
 
     private function isActionAvailable(int $actionId,$request): bool
     {
-        $actions = $request->session()->get('actions');
+
+        $actions = [];
+
+        if ($request->user()) {
+            // Viene autenticado por Sanctum
+            $token = $request->user()->currentAccessToken();
+            if ($token) {
+                $session_data = json_decode($token->session_data, true);
+                $actions = $session_data['actions'] ?? [];
+            }else {
+                $actions = $request->session()->get('actions', []);
+            }
+        }
+
+
         Log::info(json_encode($actions, JSON_PRETTY_PRINT | JSON_UNESCAPED_UNICODE));
-        return true;
+        Log::info($actionId);
+
+
+        return collect($actions)->contains('id', $actionId);
     }
+
 
 }

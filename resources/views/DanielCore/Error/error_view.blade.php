@@ -4,7 +4,7 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <link id="favIcon" rel="icon" type="image/png" href="{{ asset('images/iconoValdivieso.png') }}">
-    <title>Error {{ code }}</title>
+    <title>Error {{ $code }}</title>
 
     <style>
         *{
@@ -61,8 +61,8 @@
 <body>
 
 <div class="container">
-    <div class="code">{{ code }}</div>
-    <div class="message">{{ message }}</div>
+    <div class="code">{{ $code }}</div>
+    <div class="message">{{ $message }}</div>
 
     <div class="back">
         

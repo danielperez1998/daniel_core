@@ -13,43 +13,40 @@
     
     <style>
 
-        body{
+        body {
             --letraColor: #000000;
             --letraColor2: #666666;
-            --letraColor3: #5f5f5f;
+            --letraColor3: #cfcfcf;
             --letraColor4: #535353;
-            --img-filter: invert(1) grayscale(0%) brightness(0.2);
+            --img-filter: invert(1) grayscale(100%) brightness(0.9);
             --bordeColor: #adadad;
             --colorBg1: #e9ecef;
             --colorBg1Hover1: #daf0da;
 
             --bgBody1: #415880;
             --colorBg2: #777777;
+            --fileOkBg: #4CAF5080;
             --fileErrorBg: #ff60609a;
             --fileErrorBgHover: #ff40409a;
 
             --chipBg: #ffffff;
             --chipBgHover: #d8d8d8;
 
+
+            --colorBody1: #eef2f7;
             /* VARIABLES DE PRIORIDAD (tema claro) */
-            --color-alta: #f8d1d1;
-            --borde-alta: #bb9d9d;
 
-            --color-media: #ffeeac;
-            --borde-media: #c2b583;
 
-            --color-baja: #4dd24d;
-            --borde-baja: #008000;
+            --estrellaPuntuacion: rgb(228, 194, 0);
+
+            --menuBg: #343a40;
+            --menuBgHover: #252a30;
+            --menuBgSelect: #292e33;
+            --menuBgHoverSelect: #252a30;
             
-            --estrellaPuntuacion : rgb(228, 194, 0);
+            --focoColor: rgb(129, 178, 224);
+            --parpadeo1: #c2cee6;
 
-            --menuBg: #e9ecef;
-            --menuBgHover: #cad6e0;
-            --menuBgSelect: #d8dfe7;
-            --menuBgHoverSelect: #cad6e0;      
-            --focoColor : rgb(129, 178, 224); 
-            --parpadeo1 : #c2cee6; 
-            
             --bgHover1: #dadada;
 
             --bgFondoCarga: #e6e6e6;
@@ -60,10 +57,19 @@
             --autoComplete-borde: #a9a9a9;
 
             --autoComplete-activo: #1967D2;
-            --autoComplete-letra-activo: #ffffff;  
+            --autoComplete-letra-activo: #ffffff;
 
-            --focoColor : rgb(129, 178, 224);            
+            --bg-estado1: #e9ecef;
+            --br-estado1: #adadad;
+
+            --bg-estado2: #e5ffe5;
+            --br-estado2: #4dff88;
+
+
+            --color-alta: #f8d1d1;
+            --borde-alta: #bb9d9d;
         }
+
         body[data-bs-theme="dark"] {
             --letraColor: #ffffff;
             --letraColor2: #a8a8a8;
@@ -75,6 +81,7 @@
             --colorBg1Hover1: #363c42;
             --bgBody1: #192336;
             --colorBg2: #7a7a7a;
+            --fileOkBg: #006c2855;
             --fileErrorBg: #6d1d1dc0;
             --fileErrorBgHover: #941e1ec0;
 
@@ -82,25 +89,19 @@
             --chipBg: #212529;
             --chipBgHover: #272c30;
 
+            --colorBody1: #0b1120;
 
             /* PRIORIDADES MODO OSCURO (opcional) */
-            --color-alta: #3d3434;
-            --borde-alta: #666666;
 
-            --color-media: #41413a;
-            --borde-media: #666666;
 
-            --color-baja: #66e066;
-            --borde-baja: #00a000;  
-            
-            --estrellaPuntuacion : rgb(214, 182, 0);
-            
+            --estrellaPuntuacion: rgb(214, 182, 0);
+
             --menuBg: #343a40;
             --menuBgHover: #252a30;
             --menuBgSelect: #292e33;
             --menuBgHoverSelect: #252a30;
-            --focoColor : rgb(52, 77, 128); 
-            --parpadeo1 : #434955; 
+            --focoColor: rgb(52, 77, 128);
+            --parpadeo1: #434955;
 
             --bgHover1: #505050;
 
@@ -108,15 +109,23 @@
 
             --autoComplete-bg: var(--bs-body-bg);
             --autoComplete-letra: #ffffff;
-            --autoComplete-hover:rgb(65, 74, 83);
+            --autoComplete-hover: rgb(65, 74, 83);
             --autoComplete-borde: #7a7a7a;
 
             --autoComplete-activo: #99C8FF;
-            --autoComplete-letra-activo: #000000;     
-            
-            --focoColor : rgb(52, 77, 128);                
+            --autoComplete-letra-activo: #000000;
 
-        }        
+
+            --bg-estado1: #2b2f33;
+            --br-estado1: #666666;
+
+            --bg-estado2: #2A5A3F;
+            --br-estado2: #666666;
+
+            --color-alta: #3d3434;
+            --borde-alta: #666666;            
+        }
+      
         .capaFondocarga{
             display: none;
             position: fixed;
@@ -139,25 +148,51 @@
         }
 
         @media (min-width: 992px) {
-    .ColumaFoto {
-        width: 40%;
-        height: 100vh;
-        display: block !important;
-        position: sticky;
-        top: 0;
-        overflow: hidden;
-    }
+            .ColumaFoto {
+                width: 40%;
+                height: 100vh;
+                display: block !important;
+                position: sticky;
+                top: 0;
+                overflow: hidden;
+            }
 
-    .divFoto {
-        width: 100%;
-        height: 100vh;
-    }
+            .divFoto {
+                width: 100%;
+                height: 100vh;
+            }
 
-    .ColumaFoto img {
-        width: 100%;
-        height: 100%;
-        object-fit: cover;
-    }      
+            .ColumaFoto img {
+                width: 100%;
+                height: 100%;
+                object-fit: cover;
+            }      
+        }
+
+        .form-control {
+            border: 1px solid var(--bordeColor);
+        }
+        .form-select {
+            border: 1px solid var(--bordeColor);
+        }
+
+        .contenedorRadioButton {
+            width: 100%;
+            max-width: 600px;
+            background-color: var(--bs-body-bg);
+            border-radius: 15px;
+            border: 1px solid var(--bordeColor);
+        }
+
+        .form-check-input[type="radio"] {
+            border: 1px solid var(--bordeColor);
+        }
+
+        .form-check-input[type="radio"] {
+            border: 1px solid var(--bordeColor);
+        }
+        .form-check-input[type="checkbox"] {
+            border: 1px solid var(--bordeColor);
         }
 
 
@@ -165,7 +200,7 @@
  
     </style>
 </head>
-<body data-app="core" data-view="login" style="overflow: auto;" data-bs-theme="light">
+<body data-app="core" data-view="login" style="overflow: auto; background-color: var(--colorBg1)" data-bs-theme="light">
     <script>
         oldTheme();
         function oldTheme (){
@@ -184,51 +219,61 @@
     </div>
     <div class="d-flex min-vh-100">
         <div class="flex-grow-1 d-flex justify-content-center align-items-center" style="min-height: 495px !important">
-            <div class="" style="padding: 10px; width: 100%; max-width: 400px;">
-                <div >
-                    <img id="imgLogo" src="/images/logoFullHdNoFake.png" class="img-fluid"  alt="Mi Imagen" style="display: none;">            
-                    <img id="imgLogoDark" src="/images/logoFullHdNoFakeDark.png" class="img-fluid"  alt="Mi Imagen" style="display: none;">            
-                    <input type="hidden" id="_token" name="_token" value="{{ csrf_token() }}">
-    
-                    <div style="margin-top: 10px;" class="mb-4 d-flex justify-content-between" >
-                        <h2>
-                            {{ config('app.name') }}
-                        </h2>
-                        <h2>
-                            <i class="bi bi-archive"></i>
-                        </h2>
+
+            <div class="card shadow-lg border-0" style="width: 100%; max-width: 400px; border-radius: 16px;">
+                
+                <div class="card-body p-4">
+
+                    <div class="" style="padding: 10px; width: 100%; max-width: 400px;">
+                        <div >
+                            <img id="imgLogo" src="/images/logoFullHdNoFake.png" class="img-fluid"  alt="Mi Imagen" style="display: none;">            
+                            <img id="imgLogoDark" src="/images/logoFullHdNoFakeDark.png" class="img-fluid"  alt="Mi Imagen" style="display: none;">            
+                            <input type="hidden" id="_token" name="_token" value="{{ csrf_token() }}">
+            
+                            <div style="margin-top: 10px;" class="mb-4 d-flex justify-content-between" >
+                                <h2>
+                                    {{ config('app.name') }}
+                                </h2>
+                                <h2>
+                                    <i class="bi bi-archive"></i>
+                                </h2>
+                            </div>
+
+                            <div class="mb-3">
+                                <label for="origen_usuario" class="form-label">Origen</label>
+                                <select tabindex="1" class="form-select" name="origen_usuario" id="origen_usuario" required>
+                                </select>
+                            </div>
+                            <div class="mb-3">
+                                <label for="login_usuario" class="form-label">Email o usuario</label>
+                                <input tabindex="1"  class="form-control" type="text" name="login_usuario" id="login_usuario" required placeholder="Usuario">
+                            </div>
+                            <div class="mb-3">
+                                <label for="password_usuario" class="form-label">Contraseña</label>
+                                <div class="input-group">
+                                    <input tabindex="2" type="password" class="form-control" name="password_usuario" id="password_usuario" placeholder="Contraseña">
+                                    <button id="eyeNew" class="btn btn-outline-secondary" type="button">
+                                        <i style="" class="eyeOn bi bi-eye-fill"></i>
+                                        <i style="display: none;" class="eyeOff bi bi-eye-slash-fill"></i>
+                                    </button>
+                                </div>                        
+                                <div class="form-check form-switch" style="margin-top: 10px;">
+                                    <input class="form-check-input" type="checkbox" role="switch" id="checkViewMode">
+                                    <label class="form-check-label" for="checkViewMode">Modo oscuro</label>
+                                </div>
+            
+                            </div>   
+                            <div id="errorView" class="" style="max-width: 1115px; color:red; display: none;">
+                                
+                            </div>
+                        </div>
+                        <div class="d-flex justify-content-center">
+                            <button tabindex="3" type="button" id="btnLogin" class="btn btn-primary w-75">Entrar</button>
+                        </div>
                     </div>
 
-                    <div class="mb-3">
-                        <label for="origen_usuario" class="form-label">Origen</label>
-                        <select tabindex="1" class="form-select" name="origen_usuario" id="origen_usuario" required>
-                        </select>
-                    </div>
-                    <div class="mb-3">
-                        <label for="login_usuario" class="form-label">Email o usuario</label>
-                        <input tabindex="1"  class="form-control" type="text" name="login_usuario" id="login_usuario" required placeholder="Usuario">
-                    </div>
-                    <div class="mb-3">
-                        <label for="password_usuario" class="form-label">Contraseña</label>
-                        <div class="input-group">
-                            <input tabindex="2" type="password" class="form-control" name="password_usuario" id="password_usuario" placeholder="Contraseña">
-                            <button id="eyeNew" class="btn btn-outline-secondary" type="button">
-                                <i style="" class="eyeOn bi bi-eye-fill"></i>
-                                <i style="display: none;" class="eyeOff bi bi-eye-slash-fill"></i>
-                            </button>
-                        </div>                        
-                        <div class="form-check form-switch" style="margin-top: 10px;">
-                            <input class="form-check-input" type="checkbox" role="switch" id="checkViewMode">
-                            <label class="form-check-label" for="checkViewMode">Modo oscuro</label>
-                        </div>
-    
-                    </div>   
-                    <div id="errorView" class="" style="max-width: 1115px; color:red; display: none;">
-                        
-                    </div>
-                </div>
-                <div class="d-flex justify-content-center">
-                    <button tabindex="3" type="button" id="btnLogin" class="btn btn-primary w-75">Entrar</button>
+
+
                 </div>
             </div>
 

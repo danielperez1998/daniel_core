@@ -9,11 +9,14 @@ use Illuminate\Support\Facades\DB;
 use Illuminate\Foundation\Auth\User as Authenticatable;
 use Illuminate\Support\Facades\Log;
 use App\Models\DanielCore\Group;
+use Illuminate\Support\Facades\Hash;
+use Laravel\Sanctum\HasApiTokens;
 
 class Usuario extends Authenticatable
 {
     // Nombre real de la tabla
-
+    use HasApiTokens;
+    
     protected $table;
 
     // Clave primaria personalizada
@@ -45,7 +48,7 @@ class Usuario extends Authenticatable
         //logica de validacion con el usuario externo
         // se puede auto agregar aqui si hace falta
 
-        $conn = DB::connection("sqlsrv");
+        $conn = DB::connection("sqlsrvMaestros");
 
         $userExterno = $conn->table('usuario')
             ->join("centro_costo","centro_costo.idcentrocosto","usuario.idcentrocosto")
@@ -148,12 +151,9 @@ class Usuario extends Authenticatable
             ->first();
 
         if($user){
-            $shaPass = hash('sha256', $data["pass"]);
-            $dbPass = bin2hex($user->pass);
-
-            if( strcasecmp($shaPass, $dbPass) === 0 ){
+            if (Hash::check($data['pass'], $user->pass)) {
                 return $user;
-            }        
+            }
         }
         return null;
     }
@@ -166,8 +166,11 @@ class Usuario extends Authenticatable
 
         $menuItem = DB::table($menu)
             ->join($action_user,"$action_user.fk_action","$menu.fk_action") 
+            ->join($action,"$action.id","$action_user.fk_action") 
             ->where("$action_user.fk_user",$idUss)
             ->select("$menu.*")
+            ->orderBy("$menu.orden_default", 'asc')
+            ->orderBy("$action.core", 'asc')
             ->get();
         
         

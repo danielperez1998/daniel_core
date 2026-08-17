@@ -2,13 +2,20 @@ import { autoFetch,PantallaCarga,showAlert } from "./general";
 
 if(document.getElementById("btnLogout")){
     document.getElementById("btnLogout").onclick = async function(){
+
+        var olvidar = false;
+
+        if (this.dataset.olvidar !== undefined) {
+            olvidar = this.dataset.olvidar == "true";
+        }
+
         var data = {
-            "salir" : document.getElementById("salir").value,
-            "_token" : document.getElementById("salir_token").value,
+            "olvidar" : olvidar,
+            "_token" : document.getElementById("csrf_token").value,
         }
         
         PantallaCarga(1,document.body);
-        await autoFetch('api/cerrarSesion',data);
+        await autoFetch('/core/api/cerrarSesion',data);
     
         localStorage.setItem("logout", Date.now());
         location.reload();

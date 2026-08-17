@@ -609,11 +609,6 @@
                             </div>
                         </div>
 
-                        
-                        <div id="logoutForm">
-                            <input type="hidden" id="salir" value="salir" >
-                            <input type="hidden" id="salir_token" value="{{ csrf_token() }}">
-                        </div>
 
                         <button id="btnLogout" type="button" class="btn btn-outline-danger" style="width: 100%; margin: 10px 10px 10px 0px;">
                             <div class="row justify-content-center">

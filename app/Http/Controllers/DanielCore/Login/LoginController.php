@@ -9,20 +9,39 @@ use Illuminate\Support\Facades\Log;
 
 class LoginController
 {
+
+    public function sinPermisos(){
+        
+        $menu = session('menu');
+        
+        
+        if ($menu && $menu->isNotEmpty()) {
+            return redirect()->route($menu->first()->route);
+        }
+
+        return view('DanielCore.Error.sin_permisos');    
+    }
+
     public function showLogin(){
         if(Auth::check()) {
             $user = Auth::user();
             /** @var \App\Models\DanielCore\Usuario $user */
             
-            return redirect(route("core_usuarios"));
-
+            $menu = session('menu');
+            
+            
+            if ($menu && $menu->isNotEmpty()) {
+                return redirect()->route($menu->first()->route);
+            }
+            
+            return redirect()->route('sinPermisos');
+            
         }else{
 
             $modelUsuario = new Usuario();
             $origins = $modelUsuario->getAllOrigin();
 
             return view('DanielCore.Login.login_origin',[
-                'urlOriginal' => url()->full(),
                 'arrOrigin' => $origins
             ]);
         }
@@ -61,8 +80,6 @@ class LoginController
                     'menu' => $menu,
                 ]);
 
-                
-                
                 return response()->json([
                     'message' => "login exitoso",
                     'redirect' => session()->pull('url.intended', '/'),
@@ -77,8 +94,12 @@ class LoginController
         ],422);
     }
 
-    public function logout(){
+    public function logout(Request $request){
+
+        $data = $request->json()->all();
+
         Auth::logout();
+        
         return response()->json([
             'message' => "sesion cerrada",
         ],200);

@@ -74,8 +74,12 @@ function loginController(){
             viewError.innerHTML = ``;
             if(respuesta.data.redirect){
                 window.location.href = respuesta.data.redirect;
+                alert(respuesta.data.redirect);
             }else{
                 location.reload();
+                // EL RELOAD manda a la primera ruta del menu
+                // si quieres puedes acceder de aqui a la priemra ruta del storage menu orden que quierar
+                // eso solo aqui en el if true manda a la ruta anterior que intento acceder el pelmazo
             }
             setTimeout(async () => {
                 PantallaCarga(0,document.body);
