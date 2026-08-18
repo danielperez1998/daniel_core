@@ -3,6 +3,9 @@
 use Illuminate\Support\Facades\Route;
 
 
+//todas las acciones que tengan una view deben estar asociadas a un item del menu de donde se accede
+// el menu es el sistema de navegacion
+
 //core rutas
 
 use App\Http\Controllers\DanielCore\Login\LoginController as CoreLoginCtr;

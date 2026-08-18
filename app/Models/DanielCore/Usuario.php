@@ -171,9 +171,10 @@ class Usuario extends Authenticatable
             ->select("$menu.*")
             ->orderBy("$menu.orden_default", 'asc')
             ->orderBy("$action.core", 'asc')
-            ->get();
-        
-        
+            ->get()
+            ->unique('id')
+            ->values();
+                
         return $menuItem;
     }
 

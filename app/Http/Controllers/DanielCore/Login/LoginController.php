@@ -12,9 +12,21 @@ class LoginController
 
     public function sinPermisos(){
         
-        $menu = session('menu');
+        $user = Auth::user();
+        /** @var \App\Models\DanielCore\Usuario $user */
+
+
+        $modelUsuario = new Usuario();
         
+        $menu = $modelUsuario->getMenu($user->id);
+        $actions = $modelUsuario->getActions($user->id);
         
+        session([
+            'actions' => $actions,
+            'menu' => $menu,
+        ]);
+
+
         if ($menu && $menu->isNotEmpty()) {
             return redirect()->route($menu->first()->route);
         }
@@ -35,7 +47,7 @@ class LoginController
             }
             
             return redirect()->route('sinPermisos');
-            
+
         }else{
 
             $modelUsuario = new Usuario();
