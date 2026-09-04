@@ -26,3 +26,15 @@ Route::middleware(['auth',"Action:2"])->group(function () {// administrar usuari
     Route::post('/core/api/getDataUserEdit', [CoreUserCtr::class, 'getDataUserEdit']);
 });
 
+use App\Jobs\NotifyPendingOrders;
+
+Route::get('/test-notification', function () {
+
+    NotifyPendingOrders::dispatch();
+
+    return response()->json([
+        'success' => true,
+        'message' => 'Notificación enviada'
+    ]);
+});
+

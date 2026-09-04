@@ -9,6 +9,7 @@ use Illuminate\Support\Facades\DB;
 use Illuminate\Foundation\Auth\User as Authenticatable;
 use Illuminate\Support\Facades\Log;
 use App\Models\DanielCore\Group;
+use Google\Rpc\RetryInfo;
 use Illuminate\Support\Facades\Hash;
 use Laravel\Sanctum\HasApiTokens;
 
@@ -43,6 +44,62 @@ class Usuario extends Authenticatable
         $this->table = config('danielCore.tables.users');
     }
 
+    public function deleteFmcToken($token,$id){
+
+        $disp = config('danielCore.tables.dispositivos');
+
+        $connPg = DB::connection("pgsql");
+
+        $connPg->table("$disp")
+            ->where("$disp.token",$token)
+            ->where("$disp.fk_user",$id)
+            ->delete();
+            
+    }
+
+    public function registrarTokenDispositivo($id_uss,$token,$plataforma){
+
+        $dataReturn = [
+            "val" => false,
+            "message" => "",
+        ];
+
+        try {
+            $connPg = DB::connection("pgsql");
+
+            $connPg->table('dispositivos')->upsert(
+                [
+                    [
+                        'fk_user'     => $id_uss,
+                        'token'      => $token,
+                        'plataforma' => $plataforma,
+                        'fecha'      => DB::raw('NOW()'),
+                    ]
+                ],
+                ['token'],
+                ['fk_user', 'plataforma', 'fecha']
+            );            
+
+            $dataReturn["val"] = true;
+        }catch (\Throwable $e) {
+            $mensaje = $e->getMessage();
+            Log::info($mensaje);
+            $dataReturn["val"] = false;
+            $dataReturn["message"] = $mensaje;
+        }
+
+        return $dataReturn;
+
+    }
+
+    public function sanctumSetSessionData($idToken,$data){
+
+        $tokenTable = config('danielCore.tables.personal_access_tokens');
+
+        DB::connection("pgsql")->table($tokenTable)
+            ->where("id",$idToken)
+            ->update(["session_data" => json_encode($data)]);
+    }
 
     public function MaestrosLoginValidate($data,$origin){
         //logica de validacion con el usuario externo
@@ -234,6 +291,7 @@ class Usuario extends Authenticatable
 
         $group = config('danielCore.tables.groups');
         $user_group = config('danielCore.tables.user_group');
+        $disp = config('danielCore.tables.dispositivos');
       
         //$origin = config('danielCore.tables.user_origin');
         //->join($origin,"$origin.id","$users.fk_origin")
@@ -266,10 +324,18 @@ class Usuario extends Authenticatable
             )
             ->get()
             ->groupBy("fk_user_core");
+        
+        $dispositivos = DB::table("$disp")
+            ->whereIn("$disp.fk_user",$ids)
+            ->get()
+            ->groupBy("fk_user");
+
+
 
 
         foreach($allUser as $u){
             $u->groups = $userGroup[$u->id] ?? collect();
+            $u->dispositivos = $dispositivos[$u->id] ?? collect();
         }
 
         return $allUser;

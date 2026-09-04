@@ -47,122 +47,22 @@ modalEditar.addEventListener('show.bs.modal', function (event) {
 });
 
 
+let editorUser = null;
+let userList = null;
 
 inicio();
 
 async function inicio(){
 
     await getDataCrud();
-    await searchController();
-    await editarUserController();
 
-    
-
-    document.dispatchEvent(new CustomEvent("loadUserSearch"));
-    listarAllUser();
-
-    console.log(arrActions);
-    $(document.getElementById("modalEditar")).modal("show");
-}
-
-
-async function searchController(){
-    let container = document.getElementById("barraBuscador");
-    let arrSearch = [];
-    let buscador = null;
-    document.addEventListener("loadUserSearch",(e)=>{
-        arrSearch.length = 0;
-        
-        for(var uss of globalUser){
-            arrSearch.push({
-                "valor" : JSON.stringify({"id" : uss.id,"tipo" : "user"}) ,
-                "nombre" : uss.nombre,
-                "HtmlNombre" : `
-                    <div class="d-flex justify-content-between align-items-center p-0">
-                        <div class="txtSearch">
-                            ${uss.nombre}
-                        </div>
-                        <div>
-                            <i class="bi bi-person-vcard" style="font-size: 25px; color: var(--letraColor2)"></i>
-                        </div>
-                    </div>`,
-            });
+    userList = new UserList(globalUser,globalGroup); 
+    editorUser = new UserEdit(
+        {
+            modal: document.getElementById("modalEditar"),
         }
+    );
 
-        for(let group of globalGroup){
-            arrSearch.push({
-                "valor" : JSON.stringify({"id" : group.id,"tipo" : "group"}) ,
-                "nombre" : group.nombre,
-                "HtmlNombre" : `
-                    <div class="d-flex justify-content-between align-items-center p-0">
-                        <div class="txtSearch">
-                            ${group.nombre}
-                        </div>
-                        <div>
-                            <i class="bi bi-building-fill" style="font-size: 25px; color: var(--letraColor2)"></i>
-                        </div>
-                    </div>`,
-            });
-        }
-
-
-    });
-
-
-    container.querySelector(".btnSearch").onclick = function(){
-
-
-        if(buscador.saveId.value != ""){
-            //buscar por valor seleccionado
-            var filtro = JSON.parse(buscador.saveId.value)
-            
-            for(var u of globalUser){
-                u.view = false;
-                if(filtro.tipo == "user"){
-                    if(u.id == filtro.id){
-                        u.view = true;
-                    }
-                }else if(filtro.tipo == "group"){
-                    var g = u.groups.find(g => g.id == filtro.id);
-                    if(g){
-                        u.view = true;
-                    }
-                }
-            }
-
-        }else{
-            //buscar por coincidencia de texto
-            for(var u of globalUser){
-                u.view = false;
-                if(buscador.inpTexto.value != ""){
-                    var resultIndex = u.strSearch
-                        .normalize("NFD").replace(/[\u0300-\u036f]/g, "")
-                        .toUpperCase()
-                        .indexOf(
-                            buscador.inpTexto.value
-                                .normalize("NFD").replace(/[\u0300-\u036f]/g, "")
-                                .toUpperCase()
-                        );
-                    if(resultIndex >= 0) {
-                        u.view = true;
-                    }
-                }else{
-                    u.view = true;
-                }
-            }
-        }
-
-        listarAllUser();
-
-    }
-
-
-
-    buscador = crearInpBuscadorHtml({arrData : arrSearch,direccion : "abajo", autoExpand : false});
-    buscador.inpTexto.placeholder = "Buscar usuario";
-
-    container.querySelector(".containerSearch").innerHTML = "";
-    container.querySelector(".containerSearch").append(buscador.elemento);
 }
 
 async function getDataCrud(){
@@ -191,205 +91,413 @@ async function getDataCrud(){
 
 }
 
-function listarAllUser(){
-    let template = document.getElementById("plantillas").querySelector(".viewUserRow");
-    let tableBody = document.getElementById("bodyDocs");
 
-    tableBody.innerHTML = "";
-    tableBody.classList.remove("show");
-    
-    for(let user of globalUser){
-        if(user.view == true){
-            let view = template.cloneNode(true);
-            renderUser(view,user);
-            actionUser(view,user);
-            tableBody.append(view);
-        }
+class UserList{
+
+    arrSearch = [];
+    globalUser = [];
+    globalGroup = [];
+
+    buscador = null;
+    container = null;
+
+    btnFiltro = null;
+
+    constructor(globalUser,globalGroup){
+        
+        this.globalUser = globalUser;
+        this.globalGroup = globalGroup;
+
+        this.container = document.getElementById("barraBuscador");
+        this.btnFiltro = this.container.querySelector(".btnFiltro");
+
+        this.bindEvents();
+        this.cargarBuscador();
+        this.iniciarBuscador();
+
+        this.buscarUsuario();
     }
 
-    setTimeout(() =>{
-        tableBody.classList.add("show");
-    },200);
-
-}
-
-function renderUser(view,user){
-
-    view.querySelector(".nameUser").textContent = user.nombre;
-    view.querySelector(".nameEmail").textContent = user.email;
-
-
-    var strGrupo = user.groups.map(g => g.nombre).join(", ");
-    
-    view.querySelector(".txtGrupo").textContent = strGrupo;
-    view.querySelector(".viewGrupo").title = strGrupo;
-
-}
-
-function actionUser(view,user){
-
-    let menu = view.querySelector(".dropdown");
-    var modalActive = false;
-
-    menu.querySelector(".btnOpenMenu").onclick = function(){
-        modalActive = false;
-        ActView.userRow = view;
-        view.dispatchEvent(
-            new CustomEvent(
-                "resaltar", 
-                {
-                    detail : {
-                        "permanente" : true,
-                        "tiempo" : 1
-                    },                  
-                }
-            )
-        );
-    } 
-
-    menu.querySelector(".btnOpenMenu").addEventListener('hide.bs.dropdown', function () {
-        if(!modalActive){
-            view.dispatchEvent(
-                new CustomEvent(
-                    "resaltarOff", 
-                    {
-                        detail : {}                 
-                    }
-                )
-            );
-        }
-    }); 
-
-    menu.querySelector(".btnEditar").onclick = function(){
-        modalActive = true;
-        document.dispatchEvent(new CustomEvent("openEdit",
-            {
-                detail : {
-                    "view" : view,
-                    "user" : user,
-                }                 
-            }
-        ));
-    }
-
-
-    view.addEventListener("resaltar",(e)=>{
-        view.classList.add("fila-editada");
-        if(e.detail.permanente){
-
-        }else{
-            setTimeout(() => {
-                view.classList.remove("fila-editada");
-            }, (e.detail.tiempo) * 1000);
-
-        }
-    });
-
-    view.addEventListener("resaltarOff",()=>{
-        view.classList.remove("fila-editada");
-    });     
-
-}
-
-
-async function editarUserController(){
-    let modal = document.getElementById("modalEditar");
-    let view = null;
-    let user = null;
-    let userData = null;
-
-
-    let form = {
-
-        "group" : [],
-        "action" : [],
-    }
-
-    document.addEventListener("openEdit",async (e)=>{
-        view = e.detail.view;
-        user = e.detail.user;
-
-
-        form.group.length = 0;
-        form.action.length = 0;
-
-        PantallaCarga(1,document.body);
-        var respuesta = await autoFetch("api/getDataUserEdit",{
-            "id" : user.id,
-            "_token" : document.getElementById("csrf_token").value,
+    bindEvents() {
+        this.container.querySelector(".btnSearch").addEventListener("click", () => {
+            this.buscarUsuario();
         });
-        PantallaCarga(0,document.body);
+        this.btnFiltro.addEventListener("click", () => {
+            this.quitarFiltro();
+        });
+    }
 
-        if(respuesta.success){
-            
-            Object.assign(user, respuesta.data);// conserva la referencia
-            user.view = true;
-            var strGrupo = user.groups.map(g => g.nombre).join(", ");
-            user.strSearch = user.nombre + " " + user.email + " " + user.login + " " + strGrupo;
-
-            renderUser(view,user);
-
-            modal.querySelector(".viewOrigen").textContent = user.origin.nombre;
-            modal.querySelector(".viewLogin").textContent = user.login;
-            modal.querySelector(".viewNombre").textContent = user.nombre;
-            modal.querySelector(".viewEmail").textContent = user.email;
-            modal.querySelector(".viewGrupo").textContent = `[ ${strGrupo} ]`;
-            
-
-            listarGroupEdit();
-            listarActionEdit();
-            $(modal).modal("show");
-        }else{
-
-            await showAlert({title : "Error", message : respuesta.message});
-            view.dispatchEvent(new CustomEvent("resaltarOff", 
-                    {
-                        detail : {}                 
-                    }
-                )
-            );
-
+    quitarFiltro(){
+        for(let user of this.globalUser){
+            user.view = true
         }
-    });
+        this.listarAllUser();
+    }
 
-    modal.querySelector(".inpSearchGroup").addEventListener("input",(e)=>{
-        var arrViewGroup = modal.querySelector(".groupContainer").querySelectorAll(".form-check");
-        var valFiltro = false;
-        for(var v of arrViewGroup){
-            var vTxt = v.innerText;
-            var resultIndex = vTxt
-                .normalize("NFD").replace(/[\u0300-\u036f]/g, "")
-                .toUpperCase()
-                .indexOf(
-                    e.target.value
+    cargarBuscador() {
+        this.arrSearch.length = 0;
+        for(var uss of this.globalUser){
+            this.arrSearch.push({
+                "valor" : JSON.stringify({"id" : uss.id,"tipo" : "user"}) ,
+                "nombre" : uss.nombre,
+                "HtmlNombre" : `
+                    <div class="d-flex justify-content-between align-items-center p-0">
+                        <div class="txtSearch">
+                            ${uss.nombre}
+                        </div>
+                        <div>
+                            <i class="bi bi-person-vcard" style="font-size: 25px; color: var(--letraColor2)"></i>
+                        </div>
+                    </div>`,
+            });
+        }
+
+        for(let group of this.globalGroup){
+            this.arrSearch.push({
+                "valor" : JSON.stringify({"id" : group.id,"tipo" : "group"}) ,
+                "nombre" : group.nombre,
+                "HtmlNombre" : `
+                    <div class="d-flex justify-content-between align-items-center p-0">
+                        <div class="txtSearch">
+                            ${group.nombre}
+                        </div>
+                        <div>
+                            <i class="bi bi-building-fill" style="font-size: 25px; color: var(--letraColor2)"></i>
+                        </div>
+                    </div>`,
+            });
+        }        
+    }
+
+    iniciarBuscador(){
+        this.buscador = crearInpBuscadorHtml({arrData : this.arrSearch,direccion : "abajo", autoExpand : false});
+        this.buscador.inpTexto.placeholder = "Buscar usuario";
+        this.container.querySelector(".containerSearch").innerHTML = "";
+        this.container.querySelector(".containerSearch").append(this.buscador.elemento);
+    }
+
+    buscarUsuario(){
+
+        if(this.buscador.saveId.value != ""){
+            //buscar por valor seleccionado
+            var filtro = JSON.parse(this.buscador.saveId.value)
+            
+            for(var u of this.globalUser){
+                u.view = false;
+                if(filtro.tipo == "user"){
+                    if(u.id == filtro.id){
+                        u.view = true;
+                    }
+                }else if(filtro.tipo == "group"){
+                    var g = u.groups.find(g => g.id == filtro.id);
+                    if(g){
+                        u.view = true;
+                    }
+                }
+            }
+
+        }else{
+            //buscar por coincidencia de texto
+            for(var u of this.globalUser){
+                u.view = false;
+                if(this.buscador.inpTexto.value != ""){
+                    var resultIndex = u.strSearch
                         .normalize("NFD").replace(/[\u0300-\u036f]/g, "")
                         .toUpperCase()
-                );
-            v.classList.remove("d-none")
-            if(resultIndex == -1){
-                v.classList.add("d-none");
+                        .indexOf(
+                            this.buscador.inpTexto.value
+                                .normalize("NFD").replace(/[\u0300-\u036f]/g, "")
+                                .toUpperCase()
+                        );
+                    if(resultIndex >= 0) {
+                        u.view = true;
+                    }
+                }else{
+                    u.view = true;
+                }
+            }
+        }
+
+        this.listarAllUser();
+    }
+ 
+    listarAllUser(){
+        let template = document.getElementById("plantillas").querySelector(".viewUserRow");
+        let tableBody = document.getElementById("bodyDocs");
+
+        tableBody.innerHTML = "";
+        tableBody.classList.remove("show");
+        var valFiltro = false;
+
+        for(let user of this.globalUser){
+            if(user.view == true){
+                let view = template.cloneNode(true);
+                this.renderUser(view,user);
+                this.actionUser(view,user);
+                tableBody.append(view);
+            }else{
                 valFiltro = true;
             }
         }
 
         if(valFiltro){
-            modal.querySelector(".btnFiltroGroup").classList.remove("d-none");
+            this.btnFiltro.classList.remove("d-none");
         }else{
-            modal.querySelector(".btnFiltroGroup").classList.add("d-none");
+            this.btnFiltro.classList.add("d-none");
         }
-    });
 
-    modal.querySelector(".btnFiltroGroup").onclick = function(){
-        var arrViewGroup = modal.querySelector(".groupContainer").querySelectorAll(".form-check");
-        for(var v of arrViewGroup){
-            v.classList.remove("d-none");
-        }
-        modal.querySelector(".btnFiltroGroup").classList.add("d-none");
-        modal.querySelector(".inpSearchGroup").focus();
+        setTimeout(() =>{
+            tableBody.classList.add("show");
+        },200);
+
+    }    
+
+    renderUser(view,user){
+
+        view.querySelector(".nameUser").textContent = user.nombre;
+        view.querySelector(".nameEmail").textContent = user.email;
+
+
+        var strGrupo = user.groups.map(g => g.nombre).join(", ");
+        
+        view.querySelector(".txtGrupo").textContent = strGrupo;
+        view.querySelector(".viewGrupo").title = strGrupo;
+
     }
 
-    function listarGroupEdit(){
-        modal.querySelector(".groupContainer").innerHTML = "";
+    actionUser(view,user){
+
+        let menu = view.querySelector(".dropdown");
+        var modalActive = false;
+
+        menu.querySelector(".btnOpenMenu").addEventListener("click", () => {
+            modalActive = false;
+            ActView.userRow = view;
+            view.dispatchEvent(
+                new CustomEvent(
+                    "resaltar", 
+                    {
+                        detail : {
+                            "permanente" : true,
+                            "tiempo" : 1
+                        },                  
+                    }
+                )
+            );
+        }); 
+
+        menu.querySelector(".btnOpenMenu").addEventListener('hide.bs.dropdown', function () {
+            if(!modalActive){
+                view.dispatchEvent(
+                    new CustomEvent(
+                        "resaltarOff", 
+                        {
+                            detail : {}                 
+                        }
+                    )
+                );
+            }
+        }); 
+
+        menu.querySelector(".btnEditar").addEventListener("click", () => {
+            modalActive = true;
+            editorUser.openEdit({"view" : view,"user" : user});
+        });
+
+
+        view.addEventListener("resaltar",(e)=>{
+            view.classList.add("fila-editada");
+            if(e.detail.permanente){
+
+            }else{
+                setTimeout(() => {
+                    view.classList.remove("fila-editada");
+                }, (e.detail.tiempo) * 1000);
+
+            }
+        });
+
+        view.addEventListener("resaltarOff",()=>{
+            view.classList.remove("fila-editada");
+        });     
+
+    }
+
+}
+
+class UserEdit{
+
+    modal = null;
+
+    view = null;
+    user = null;
+    userData = null;
+
+    form = {
+        "group" : [],
+        "action" : [],
+    }
+
+    constructor({
+        "modal": modal,
+    }){
+        this.modal = modal;
+
+        this.bindEvents();
+    }
+
+    async openEdit({"view": view,"user":user}) {
+        this.view = view;
+        this.user = user;
+        
+        this.form.group.length = 0;
+        this.form.action.length = 0;
+
+        var val = await this.getDataUser();
+        if(val){
+            this.renderView();
+        }else{
+            this.view.dispatchEvent(new CustomEvent("resaltarOff", 
+                    {
+                        detail : {}                 
+                    }
+                )
+            );
+        }
+    } 
+
+    async getDataUser(){
+        var val = false;
+        PantallaCarga(1,document.body);
+        var respuesta = await autoFetch("api/getDataUserEdit",{
+            "id" : this.user.id,
+            "_token" : document.getElementById("csrf_token").value,
+        });
+        PantallaCarga(0,document.body);
+
+        if(respuesta.success){
+            Object.assign(this.user, respuesta.data);// conserva la referencia
+            this.user.view = true;
+            val = true;
+        }else{
+            await showAlert({title : "Error", message : respuesta.message});
+        }
+        return val;
+    }
+
+    renderView(){
+        var strGrupo = this.user.groups.map(g => g.nombre).join(", ");
+        this.user.strSearch = this.user.nombre + " " + this.user.email + " " + this.user.login + " " + strGrupo;
+        this.modal.querySelector(".viewOrigen").textContent = this.user.origin.nombre;
+        this.modal.querySelector(".viewLogin").textContent = this.user.login;
+        this.modal.querySelector(".viewNombre").textContent = this.user.nombre;
+        this.modal.querySelector(".viewEmail").textContent = this.user.email;
+        this.modal.querySelector(".viewGrupo").textContent = `[ ${strGrupo} ]`;
+        //renderUser(view,user);
+        this.listarGroupEdit();
+        this.listarActionEdit();
+        $(this.modal).modal("show");
+    }
+
+
+    bindEvents() {
+        //buscador para los grupos
+        this.modal.querySelector(".inpSearchGroup").addEventListener("input",(e)=>{
+            var arrViewGroup = this.modal.querySelector(".groupContainer").querySelectorAll(".form-check");
+            var valFiltro = false;
+            for(var v of arrViewGroup){
+                var vTxt = v.innerText;
+                var resultIndex = vTxt
+                    .normalize("NFD").replace(/[\u0300-\u036f]/g, "")
+                    .toUpperCase()
+                    .indexOf(
+                        e.target.value
+                            .normalize("NFD").replace(/[\u0300-\u036f]/g, "")
+                            .toUpperCase()
+                    );
+                v.classList.remove("d-none")
+                if(resultIndex == -1){
+                    v.classList.add("d-none");
+                    valFiltro = true;
+                }
+            }
+
+            if(valFiltro){
+                this.modal.querySelector(".btnFiltroGroup").classList.remove("d-none");
+            }else{
+                this.modal.querySelector(".btnFiltroGroup").classList.add("d-none");
+            }
+        });
+
+        //quita filtro en el buscador de grupo
+        this.modal.querySelector(".btnFiltroGroup").addEventListener("click", () => {
+            var arrViewGroup = modal.querySelector(".groupContainer").querySelectorAll(".form-check");
+            for(var v of arrViewGroup){
+                v.classList.remove("d-none");
+            }
+            this.modal.querySelector(".btnFiltroGroup").classList.add("d-none");
+            this.modal.querySelector(".inpSearchGroup").focus();
+        });
+
+        //buscador de las acciones
+        this.modal.querySelector(".inpSearchAction").addEventListener("input",(e)=>{
+
+            var arrViewAction = this.modal.querySelector(".actionContainer").querySelectorAll(".actionLabel");
+            for(var a of arrViewAction){
+                var vTxt = a.innerText;
+                var resultIndex = vTxt
+                    .normalize("NFD").replace(/[\u0300-\u036f]/g, "")
+                    .toUpperCase()
+                    .indexOf(
+                        e.target.value
+                            .normalize("NFD").replace(/[\u0300-\u036f]/g, "")
+                            .toUpperCase()
+                    );
+                a.parentElement.classList.remove("d-none")
+                if(resultIndex == -1){
+                    a.parentElement.classList.add("d-none");
+                }
+            }
+
+            var arrViewRol = this.modal.querySelector(".actionContainer").querySelectorAll(".rolLabel");
+            for(var a of arrViewRol){
+                var vTxt = a.innerText;
+                var resultIndex2 = vTxt
+                    .normalize("NFD").replace(/[\u0300-\u036f]/g, "")
+                    .toUpperCase()
+                    .indexOf(
+                        e.target.value
+                            .normalize("NFD").replace(/[\u0300-\u036f]/g, "")
+                            .toUpperCase()
+                    );
+                if(resultIndex2 > -1){
+                    var arrSubAction = a.parentElement.querySelector(".subActionContainer").querySelectorAll(".form-check");
+                    Array.from(arrSubAction).forEach(vA => vA.classList.remove("d-none"));
+                }
+            }
+
+            var noView = this.modal.querySelector(".actionContainer").querySelectorAll(".d-none");
+            if(noView.length > 0){
+                this.modal.querySelector(".btnFiltroAction").classList.remove("d-none");
+            }else{
+                this.modal.querySelector(".btnFiltroAction").classList.add("d-none");
+            }
+        }); 
+
+        this.modal.querySelector(".btnFiltroAction").addEventListener("click", () => {
+            var arrViewAction = this.modal.querySelector(".actionContainer").querySelectorAll(".d-none");
+            for(var a of arrViewAction){
+                a.classList.remove("d-none");
+            }
+            this.modal.querySelector(".btnFiltroGroup").classList.add("d-none");
+            this.modal.querySelector(".inpSearchAction").focus();
+        });
+
+    }
+
+
+    listarGroupEdit(){
+        this.modal.querySelector(".groupContainer").innerHTML = "";
         for(let g of globalGroup){
             let d = document.createElement("div");
             d.classList.add("form-check");
@@ -401,16 +509,16 @@ async function editarUserController(){
             `; 
             
             let inpCheck = d.querySelector(".inpGroup");
-            let gUser = user.groups.find(gu => gu.id == g.id);
+            let gUser = this.user.groups.find(gu => gu.id == g.id);
             if(gUser){
                 inpCheck.checked = true;
             }
-            inpCheck.onchange = function(){
+            inpCheck.addEventListener("change", () => {
                 //elimina el existente
-                var gForm = form.group.find(gf => gf.id == g.id);
+                var gForm = this.form.group.find(gf => gf.id == g.id);
                 if(gForm){
-                    var index = form.group.indexOf(gForm);
-                    form.group.splice(index,1); 
+                    var index = this.form.group.indexOf(gForm);
+                    this.form.group.splice(index,1); 
                 }
                 //crea la action y cancela si es redundante
                 var gValue = structuredClone(g);
@@ -425,74 +533,17 @@ async function editarUserController(){
                         return;
                     } 
                 }
-                form.group.push(gValue);
-            }
+                this.form.group.push(gValue);
+            });
 
-            modal.querySelector(".groupContainer").append(d);
+            this.modal.querySelector(".groupContainer").append(d);
         }
 
     }
 
+    listarActionEdit(){
 
-
-    
-    modal.querySelector(".inpSearchAction").addEventListener("input",(e)=>{
-
-        var arrViewAction = modal.querySelector(".actionContainer").querySelectorAll(".actionLabel");
-        for(var a of arrViewAction){
-            var vTxt = a.innerText;
-            var resultIndex = vTxt
-                .normalize("NFD").replace(/[\u0300-\u036f]/g, "")
-                .toUpperCase()
-                .indexOf(
-                    e.target.value
-                        .normalize("NFD").replace(/[\u0300-\u036f]/g, "")
-                        .toUpperCase()
-                );
-            a.parentElement.classList.remove("d-none")
-            if(resultIndex == -1){
-                a.parentElement.classList.add("d-none");
-            }
-        }
-
-        var arrViewRol = modal.querySelector(".actionContainer").querySelectorAll(".rolLabel");
-        for(var a of arrViewRol){
-            var vTxt = a.innerText;
-            var resultIndex2 = vTxt
-                .normalize("NFD").replace(/[\u0300-\u036f]/g, "")
-                .toUpperCase()
-                .indexOf(
-                    e.target.value
-                        .normalize("NFD").replace(/[\u0300-\u036f]/g, "")
-                        .toUpperCase()
-                );
-            if(resultIndex2 > -1){
-                var arrSubAction = a.parentElement.querySelector(".subActionContainer").querySelectorAll(".form-check");
-                Array.from(arrSubAction).forEach(vA => vA.classList.remove("d-none"));
-            }
-        }
-
-        var noView = modal.querySelector(".actionContainer").querySelectorAll(".d-none");
-        if(noView.length > 0){
-            modal.querySelector(".btnFiltroAction").classList.remove("d-none");
-        }else{
-            modal.querySelector(".btnFiltroAction").classList.add("d-none");
-        }
-    }); 
-
-    modal.querySelector(".btnFiltroAction").onclick = function(){
-        var arrViewAction = modal.querySelector(".actionContainer").querySelectorAll(".d-none");
-        for(var a of arrViewAction){
-            a.classList.remove("d-none");
-        }
-        modal.querySelector(".btnFiltroGroup").classList.add("d-none");
-        modal.querySelector(".inpSearchAction").focus();
-    }
-    
-
-    function listarActionEdit(){
-
-        modal.querySelector(".actionContainer").innerHTML = "";
+        this.modal.querySelector(".actionContainer").innerHTML = "";
 
         arrActions.sort((a, b) => 
             a.nombre_rol.localeCompare(b.nombre_rol) ||
@@ -516,7 +567,7 @@ async function editarUserController(){
                         </div>
                     </div> 
                 `;
-                modal.querySelector(".actionContainer").append(rolC);
+                this.modal.querySelector(".actionContainer").append(rolC);
             }
 
             if(rolC){
@@ -531,36 +582,37 @@ async function editarUserController(){
 
                 let inpCheck = d.querySelector(".inpAction");
 
-                let aUser = user.actions.find(au => au.id == a.id);
+                let aUser = this.user.actions.find(au => au.id == a.id);
                 if(aUser){
                     inpCheck.checked = true;
                 }
                 
-                inpCheck.onchange = function(){
+                inpCheck.addEventListener("change", () => {
                   
-                    var aForm = form.action.find(af => af.id == a.id);
+                    var aForm = this.form.action.find(af => af.id == a.id);
                     if(aForm){
-                        var index = form.action.indexOf(aForm);
-                        form.action.splice(index,1);
+                        var index = this.form.action.indexOf(aForm);
+                        this.form.action.splice(index,1);
                     }
                     //crea la action y cancela si es redundante
                     var aValue = structuredClone(a);
                     if(inpCheck.checked){
                         aValue.action = "add";
                         if(aUser){
-                            console.log(form.action);
+                            console.log(this.form.action);
                             return;
                         }
                     }else{
                         aValue.action = "remove";
                         if(!aUser){
-                            console.log(form.action);
+                            console.log(this.form.action);
                             return;
                         } 
                     }
-                    form.action.push(aValue);             
-                    console.log(form.action);
-                }
+                    this.form.action.push(aValue);             
+                    console.log(this.form.action);
+                });
+                
                 rolC.querySelector(".subActionContainer").append(d);
             }
             lastRol = a.nombre_rol;
@@ -568,9 +620,7 @@ async function editarUserController(){
 
 
 
-    }    
-
-
+    }
 
 
 }

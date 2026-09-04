@@ -12,7 +12,6 @@ console.log(arrOrigin)
 inicio();
 function inicio(){
     loginController();
-
 }
 
 function loginController(){

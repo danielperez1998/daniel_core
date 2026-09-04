@@ -863,6 +863,11 @@
                         <div class="">
                             <button class="btnSearch btn btn-secondary">Buscar</button>
                         </div>
+                        <div>
+                            <button class="btnFiltro btn btn-secondary d-none">
+                                <i class="bi bi-funnel"></i>
+                            </button>
+                        </div>
                     </div>
 
                     <div>

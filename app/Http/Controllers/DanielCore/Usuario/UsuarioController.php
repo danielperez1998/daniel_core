@@ -7,7 +7,6 @@ use App\Models\DanielCore\Actions;
 use App\Models\DanielCore\Group;
 use Illuminate\Http\Request;
 use App\Models\DanielCore\Usuario;
-use Illuminate\Support\Facades\Log;
 
 class UsuarioController extends Controller
 {

@@ -116,7 +116,7 @@ return [
             'driver' => 'sqlsrv',
             'url' => env('DB_URL'),
             'host' => env('DB_HOST_ERP', 'localhost'),
-            'port' => env('DB_PORT_ERP', '1433'),
+            'port' => env('DB_PORT_ERP'),
             'database' => env('DB_DATABASE_ERP', 'laravel'),
             'username' => env('DB_USERNAME_ERP', 'root'),
             'password' => env('DB_PASSWORD_ERP', ''),
@@ -124,7 +124,7 @@ return [
             'prefix' => '',
             'prefix_indexes' => true,
             // 'encrypt' => env('DB_ENCRYPT', 'yes'),
-            // 'trust_server_certificate' => env('DB_TRUST_SERVER_CERTIFICATE', 'false'),
+            'trust_server_certificate' => env('DB_TRUST_SERVER_CERTIFICATE', 'true'),
         ],
 
 

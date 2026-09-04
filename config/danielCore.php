@@ -18,6 +18,8 @@ return [
         //tokens de sesion para laravel
         'sessions' => 'sessions',
         'menu' => 'menu',
+        'personal_access_tokens' => 'personal_access_tokens',
+        'dispositivos' => 'dispositivos',
     ],
 
 ];

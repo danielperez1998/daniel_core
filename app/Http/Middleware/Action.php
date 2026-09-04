@@ -5,7 +5,6 @@ namespace App\Http\Middleware;
 use Closure;
 use Illuminate\Http\Request;
 use Symfony\Component\HttpFoundation\Response;
-use Illuminate\Support\Facades\Log;
 
 class Action
 {
@@ -31,6 +30,8 @@ class Action
                 'code' => 403,
             ], 403);
         }
+        
+        $this->addDataToRequest($request);
 
         return $next($request);
     }
@@ -51,13 +52,34 @@ class Action
             }
         }
 
-
-        Log::info(json_encode($actions, JSON_PRETTY_PRINT | JSON_UNESCAPED_UNICODE));
-        Log::info($actionId);
-
-
         return collect($actions)->contains('id', $actionId);
     }
+
+    private function addDataToRequest($request): void{
+        $actions = [];
+        $menu = [];
+        $passDate = null;
+
+        if ($request->user()) {
+            $token = $request->user()->currentAccessToken();
+            if ($token) {
+                $sessionData = json_decode($token->session_data, true);
+
+                $actions = $sessionData['actions'] ?? [];
+                $menu = $sessionData['menu'] ?? [];
+                $passDate = $sessionData['passDate'] ?? null;
+            } else {
+                $actions = $request->session()->get('actions', []);
+                $menu = $request->session()->get('menu', []);
+                $passDate = $request->session()->get('passDate', null);
+            }
+        }
+
+        $request->attributes->set('actions', $actions);
+        $request->attributes->set('menu', $actions);
+        $request->attributes->set('passDate', $passDate);
+
+    }    
 
 
 }
