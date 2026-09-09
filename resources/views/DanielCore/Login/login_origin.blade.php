@@ -126,22 +126,21 @@
             --borde-alta: #666666;            
         }
       
-        .capaFondocarga{
-            display: none;
+        .capaFondocarga {
             position: fixed;
-            padding:0px;
-            left:0px;
-            top:0px;
-            right:0px;
-            bottom:0px;
-            width:100%;
-            height:100vh;
+            padding: 0px;
+            left: 0px;
+            top: 0px;
+            right: 0px;
+            bottom: 0px;
+            width: 100%;
+            height: 100vh;
             margin: auto;
-            z-index:2000;
+            z-index: 2000;
             Background-color: var(--bgFondoCarga);
             opacity: 0.5;
             color: #000000;
-        }    
+        }   
 
         .ColumaFoto{
             display: none !important;

@@ -44,6 +44,291 @@ class Usuario extends Authenticatable
         $this->table = config('danielCore.tables.users');
     }
 
+
+    public function agregarUserMaestro($data){
+        $dataReturn = [
+            "val" => false,
+            "message" => "",
+            "newUser" => null,
+        ];
+
+        $user = config('danielCore.tables.users');
+        $connPg = DB::connection('pgsql');
+
+        $connSqlr = DB::connection("sqlsrvMaestros");
+
+        $userMaestro = $connSqlr->table('usuario')
+            ->join("centro_costo","centro_costo.idcentrocosto","usuario.idcentrocosto")
+            ->where("idusuario",$data["idUserMaestro"])
+            ->where('bloqueado', 0)
+            ->select(
+                "usuario.*",
+                "centro_costo.nombre_centrocosto as nombre_centrocosto",
+            )
+            ->first();
+
+        if($userMaestro){
+
+            try {
+                $connPg->transaction(function () use ($connPg,$data,$userMaestro,&$dataReturn){
+        
+                    $userInterno = Usuario::on('pgsql')
+                        ->with("groups")
+                        ->where("fk_origin",2) 
+                        ->where("fk_externo",$userMaestro->idusuario)
+                        ->get()
+                        ->first();
+
+                    if($userInterno){
+
+                        throw new \Exception('El usuario ya existe en la base local');
+                    }else{
+
+                        $connPg->table(config('danielCore.tables.users'))->insert([
+                            "fk_origin" => 2,
+                            "fk_externo" => $userMaestro->idusuario,
+                            "nombre" => $userMaestro->nombre_usuario,
+                            "login" => $userMaestro->login_usuario,
+                            "email" => $userMaestro->mail_usuario,
+                            "local" => false,
+                            "activo" => true,
+                        ]);
+
+
+                        $userInterno = Usuario::on('pgsql')
+                            ->where("fk_origin",2)
+                            ->where("fk_externo",$userMaestro->idusuario)
+                            ->get()
+                            ->first();
+
+                        if($userInterno){
+                            //agrega grupo externo a la tabla de grupos si no existe
+                            $connPg->table(config('danielCore.tables.groups'))->insertOrIgnore([
+                                "nombre" => $userMaestro->nombre_centrocosto,
+                                "fk_origin" => 2,
+                                "fk_externo" => $userMaestro->idcentrocosto,
+                            ]);
+
+                            // obtiene el grupo insertado o existente
+                            $grupo = $connPg->table(config('danielCore.tables.groups'))
+                                ->where("fk_origin",2)
+                                ->where("fk_externo",$userMaestro->idcentrocosto)
+                                ->get()
+                                ->first();
+                        
+                            // inserta el grupo al usuario si no exite
+                            $connPg->table(config('danielCore.tables.user_group'))->insertOrIgnore([
+                                "fk_user_core" => $userInterno->id,
+                                "fk_group" => $grupo->id,
+                                "fecha" =>  DB::raw("NOW()"),
+                            ]);
+                            
+                            
+                            $actionAdd = [];
+                            foreach($data["action"] as $action){
+                                if($action["action"] == "add"){
+                                    $actionAdd []= [
+                                        "fk_action" => $action["id"],
+                                        "fk_user" => $userInterno->id,
+                                        "fecha" => DB::raw('NOW()'),
+                                    ];
+                                }
+                            }
+                
+                            if(count($actionAdd) > 0){
+                                $connPg->table(config('danielCore.tables.user_action'))
+                                ->insertOrIgnore($actionAdd);
+                            }
+
+                            $userInterno->load('groups');
+                            
+                        }else{
+                            throw new \Exception('a ocurrido un error');                         
+                        } 
+                    }
+                    
+                    $dataReturn["newUser"] = $userInterno;
+                });
+                
+                $dataReturn["val"] = true;
+                $dataReturn["message"] = "usuario agregado correctamente";     
+
+            }catch (\Throwable $e) {
+
+                $mensaje = "";
+                if ($e instanceof \Illuminate\Database\QueryException) {
+                    $detalle = $e->errorInfo[2] ?? '';
+                    if (str_contains($detalle, 'email_por_origen')) {
+                        $mensaje = 'El correo electrónico ya está registrado para este origen.';
+                    }
+                }
+
+                if($mensaje == ""){
+                    $mensaje = $e->getMessage();
+                }
+
+                $dataReturn["val"] = false;
+                $dataReturn["message"] = $mensaje ;                
+            }
+        
+        }else{
+            $dataReturn["val"] = false;
+            $dataReturn["message"] = "Id no encontrado en base maestros";    
+        }
+
+        return $dataReturn;
+
+    }
+
+    public function desbloquearUsuario($id){
+        $user = config('danielCore.tables.users');
+        $connPg = DB::connection('pgsql');
+
+        $actualizados = $connPg->table($user)
+            ->where('id', $id)
+            ->update([
+                'activo' => true
+            ]);
+
+        $resultado = $actualizados > 0;
+
+        return $resultado;
+    }
+
+    public function bloquearUsuario($id){
+        $user = config('danielCore.tables.users');
+        $connPg = DB::connection('pgsql');
+
+        $actualizados = $connPg->table($user)
+            ->where('id', $id)
+            ->update([
+                'activo' => false
+            ]);
+
+        $resultado = $actualizados > 0;
+
+        return $resultado;
+    }
+
+    public function getAllUserMaestro(){
+
+        $conn = DB::connection("sqlsrvMaestros");
+
+        $users = $conn->table("usuario")
+            ->join("centro_costo","usuario.idcentrocosto","centro_costo.idcentrocosto")
+            ->select(
+                "idusuario",
+                "login_usuario",
+                "mail_usuario",
+                "usuario.nombre_usuario",
+                "usuario.idcentrocosto",
+                "centro_costo.nombre_centrocosto",
+            )
+            ->where("bloqueado",0)
+            ->orderBy("usuario.idcentrocosto")
+            ->orderBy("usuario.nombre_usuario")
+            ->get();
+        
+        return $users;        
+
+    }
+
+    public function updateUserEdit($data){
+        
+        $dataReturn = [
+            "val" => false,
+            "message" => "",
+        ];    
+
+        $connPg = DB::connection("pgsql");
+
+        try{
+            $connPg->transaction(function () use ($connPg,$data){
+                
+                $action = config('danielCore.tables.actions');
+                $action_user = config('danielCore.tables.user_action');
+                $group_user = config('danielCore.tables.user_group');
+    
+                //group edit
+    
+                $groupAdd = [];
+                $groupRemove = [];
+                foreach($data["group"] as $group){
+                    if($group["action"] == "add"){
+                        $groupAdd []= [
+                            "fk_group" => $group["id"],
+                            "fk_user_core" => $data["userId"],
+                            "fecha" => DB::raw('NOW()'),
+                        ];
+                    }elseif($group["action"] == "remove"){
+                        $groupRemove []= $group["id"];
+                    }
+                }
+    
+                if(count($groupAdd) > 0){
+                    $connPg->table("$group_user")
+                    ->insertOrIgnore($groupAdd);
+                }
+    
+                if(count($groupRemove) > 0){
+                    $connPg->table("$group_user")
+                    ->whereIn("fk_group",$groupRemove)
+                    ->where("fk_user_core", $data["userId"])
+                    ->delete();
+                }
+    
+    
+                //action edit
+    
+                $actionAdd = [];
+                $actionRemove = [];
+                foreach($data["action"] as $action){
+                    if($action["action"] == "add"){
+                        $actionAdd []= [
+                            "fk_action" => $action["id"],
+                            "fk_user" => $data["userId"],
+                            "fecha" => DB::raw('NOW()'),
+                        ];
+                    }elseif($action["action"] == "remove"){
+                        $actionRemove []= $action["id"];
+                    }
+                }
+    
+                if(count($actionAdd) > 0){
+                    $connPg->table("$action_user")
+                    ->insertOrIgnore($actionAdd);
+
+                    logger()->info(
+                        json_encode($actionAdd, JSON_PRETTY_PRINT | JSON_UNESCAPED_UNICODE)
+                    );
+                }
+    
+                if(count($actionRemove) > 0){
+                    $connPg->table("$action_user")
+                    ->whereIn("fk_action",$actionRemove)
+                    ->where("fk_user", $data["userId"])
+                    ->delete();
+
+                    logger()->info(
+                        json_encode($actionRemove, JSON_PRETTY_PRINT | JSON_UNESCAPED_UNICODE)
+                    );
+
+                }
+    
+            });
+            $dataReturn["val"] = true;
+            $dataReturn["message"] = "cambios realizados";
+        }catch(\Throwable $e){
+            $mensaje = $e->getMessage();
+            Log::info($mensaje);
+            $dataReturn["val"] = false;
+            $dataReturn["message"] = $mensaje;
+        }
+
+        return $dataReturn;
+
+    }
+
     public function deleteFmcToken($token,$id){
 
         $disp = config('danielCore.tables.dispositivos');
@@ -104,7 +389,6 @@ class Usuario extends Authenticatable
     public function MaestrosLoginValidate($data,$origin){
         //logica de validacion con el usuario externo
         // se puede auto agregar aqui si hace falta
-
         $conn = DB::connection("sqlsrvMaestros");
 
         $userExterno = $conn->table('usuario')
@@ -121,11 +405,23 @@ class Usuario extends Authenticatable
             ->first();
 
         if($userExterno){
+
             $shaPass = hash('sha256', $data["pass"]);
+
             $dbPass = bin2hex($userExterno->password_usuario);
 
-            if( strcasecmp($shaPass, $dbPass) === 0 ){
+            // hace un update del usuario a la pass que llegue $data["pass"]
+            /*
+            $conn->table('usuario')
+                ->where('idusuario', $userExterno->idusuario)
+                ->update([
+                    'password_usuario' => $conn->raw("CONVERT(VARBINARY(32), '{$shaPass}', 2)")
+                ]); 
+            */
 
+
+            if( strcasecmp($shaPass, $dbPass) === 0 ){
+                logger()->info(json_encode("pasoooo"));
                 try {
                     $connPg = DB::connection("pgsql");
 
@@ -138,17 +434,17 @@ class Usuario extends Authenticatable
                             ->first();
                         
                         if($userInterno){
-
                             return $userInterno;
                         }else{
                             
-                            $connPg->table(config('danielCore.tables.users'))->insertOrIgnore([
+                            $connPg->table(config('danielCore.tables.users'))->insert([
                                 "fk_origin" => $origin->id,
                                 "fk_externo" => $userExterno->idusuario,
                                 "nombre" => $userExterno->nombre_usuario,
                                 "login" => $userExterno->login_usuario,
                                 "email" => $userExterno->mail_usuario,
                                 "local" => false,
+                                "activo" => true,
                             ]);
 
 
@@ -181,7 +477,9 @@ class Usuario extends Authenticatable
                                 ]);
                                 
                                 $userInterno->load('groups');
-                            }        
+                            }else{
+                                throw new \Exception('a ocurrido un error');                         
+                            }       
                         }
 
 

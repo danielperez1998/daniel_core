@@ -1,5 +1,5 @@
 
-import { autoFetch,PantallaCarga,showAlert,crearInpBuscadorHtml} from "../lib/general";
+import { autoFetch,PantallaCarga,showAlert,crearInpBuscadorHtml, showToast} from "../lib/general";
 import {} from "../lib/session";
 
 
@@ -15,54 +15,74 @@ const ActView = {
     "userRow" : null,
 }
 
-const modalEditar = document.getElementById('modalEditar');
-modalEditar.addEventListener('hidden.bs.modal', function (event) {
-    if(ActView.userRow){
-        ActView.userRow.dispatchEvent(
-            new CustomEvent(
-                "resaltarOff", 
-                {
-                    detail : {}                 
-                }
-            )
-        );
-    }
-});
-
-modalEditar.addEventListener('show.bs.modal', function (event) {
-    if(ActView.userRow){
-        ActView.userRow.dispatchEvent(
-            new CustomEvent(
-                "resaltar", 
-                {
-                    detail : {
-                        "permanente" : true,
-                        "tiempo" : 1
-                    },                       
-                }
-            )
-        );
-
-    }    
-});
-
 
 let editorUser = null;
 let userList = null;
+let selectOrigin = null;
+let createUserMaestro = null;
 
 inicio();
 
 async function inicio(){
+    try{
 
-    await getDataCrud();
-
-    userList = new UserList(globalUser,globalGroup); 
-    editorUser = new UserEdit(
-        {
+        await getDataCrud();
+        userList = new UserList(globalUser,globalGroup);
+    
+        editorUser = new UserEdit({
             modal: document.getElementById("modalEditar"),
-        }
-    );
+            onUserUpdated: (view, user) => {
+                userList.renderUser(view, user);
+            }
+        });
+    
+        userList.onEditUser((data) => {
+            editorUser.openEdit(data);
+        });
+    
+        userList.onlockUser(async (data) => {
+            await editorUser.lockUser(data);
+            userList.renderUser(data.view, data.user);
+        });
+        
+        userList.onUnlockUser(async (data) => {
+            await editorUser.unlockUser(data);
+            userList.renderUser(data.view, data.user);
+        });
+    
+        createUserMaestro = new CreateUserMaestro({
+            modal : document.getElementById("modalCrearUserMaestro"),
+        });
 
+        createUserMaestro.onCreateUser((user)=>{
+            globalUser.unshift(user);
+            userList.buscarUsuario();
+        });
+    
+        selectOrigin = new selectUserOrigin({
+            modal : document.getElementById("modalSelectOrigen"),
+            arrOrigin : JSON.parse(
+                document.getElementById('arrOrigin-data').textContent
+            ),
+            onSelect: (origen) => {
+                console.log(origen);
+                if(origen.id == 1){
+                    showAlert({
+                        title: "Función no disponible",
+                        message: "Esta función no se encuentra disponible actualmente."
+                    });
+                }else if(origen.id == 2){
+                    createUserMaestro.openForm();
+                }
+            },
+            btnOpen: document.getElementById("btnAgregarUsuario"),       
+        });
+
+    }catch(e){
+
+    }
+
+    PantallaCarga(0,document.body);
 }
 
 async function getDataCrud(){
@@ -75,19 +95,329 @@ async function getDataCrud(){
     if(respuesta.success){
         globalUser = respuesta.data.usuarios;
         globalGroup = respuesta.data.groups;
-
         for(var u of globalUser){
             var strGroup = u.groups.map(g => g.nombre).join(", ");
 
             u.view = true;
             u.strSearch = u.nombre + " " + u.email + " " + u.login + " " + strGroup;
         }
-
-        console.log(globalUser);
-        console.log(globalGroup);
     }else{
         showAlert({title : "Error", message : respuesta.message});  
     }
+
+}
+
+
+// para administar la creacion del usuario segun el origen maestro
+// hay que definir en la vista como se administrara la creacion de los diferentes origenes
+// visualmente hablando, donde estaran los accesos
+
+class selectUserOrigin{
+    
+    modal = null;
+    onSelect = null;
+
+    inpOrigin = null;
+    arrOrigin = [];
+
+    btnOpen = null;
+
+    constructor({
+        "modal" : modal,
+        "onSelect" : onSelect,
+        "arrOrigin" : arrOrigin,
+        "btnOpen" : btnOpen,
+    }){
+        this.modal = modal;
+        this.onSelect = onSelect;
+
+        this.inpOrigin = this.modal.querySelector(".userOrigin");
+        this.arrOrigin = arrOrigin;
+        this.btnOpen = btnOpen;
+
+        this.loadInp();
+        this.bindEvents();
+    }
+
+    bindEvents(){
+        this.btnOpen.addEventListener("click",()=>{
+            $(this.modal).modal("show");
+        });
+
+        this.modal.querySelector(".btnCrear").addEventListener("click",()=>{
+
+            if(this.inpOrigin.value != ""){
+                $(this.modal).find(':focus').blur();
+                $(this.modal).modal("hide");
+                this.onSelect(JSON.parse(this.inpOrigin.value));
+            }else{
+                showToast("Origen","Seleccione un origen","bg-danger")
+            }
+
+        });
+    }
+    loadInp(){
+        this.inpOrigin.innerHTML = "<option value=''>--seleccione--</option>";
+
+        for(let origin of this.arrOrigin){
+            let option = document.createElement("option");
+            option.textContent = origin.nombre;
+            option.value = JSON.stringify(origin);
+            this.inpOrigin.append(option);
+        }
+    }
+
+
+}
+
+class CreateUserMaestro{
+
+    modal = null;
+
+    arrSearch = [];
+    buscador = null;
+
+    selectUser = null;
+    form = {
+        "group" : [],
+        "action" : [],
+    }
+
+    onCreateUserCallBack = null;
+
+
+    constructor({
+        "modal" : modal
+    }){
+        this.modal = modal;
+        this.iniciarBuscador();
+        this.bindEvents();
+        this.renderView();
+    }
+
+    bindEvents(){
+        this.buscador.saveId.addEventListener("change",(e)=>{
+            if(e.target.value != ""){
+                this.selectUser = JSON.parse(e.target.value);
+            }else{
+                this.selectUser = null;
+            }
+            this.renderView();
+        });
+
+
+        //buscador de las acciones
+        this.modal.querySelector(".inpSearchAction").addEventListener("input",(e)=>{
+
+            var arrViewAction = this.modal.querySelector(".actionContainer").querySelectorAll(".actionLabel");
+            for(var a of arrViewAction){
+                var vTxt = a.innerText;
+                var resultIndex = vTxt
+                    .normalize("NFD").replace(/[\u0300-\u036f]/g, "")
+                    .toUpperCase()
+                    .indexOf(
+                        e.target.value
+                            .normalize("NFD").replace(/[\u0300-\u036f]/g, "")
+                            .toUpperCase()
+                    );
+                a.parentElement.classList.remove("d-none")
+                if(resultIndex == -1){
+                    a.parentElement.classList.add("d-none");
+                }
+            }
+
+            var arrViewRol = this.modal.querySelector(".actionContainer").querySelectorAll(".rolLabel");
+            for(var a of arrViewRol){
+                var vTxt = a.innerText;
+                var resultIndex2 = vTxt
+                    .normalize("NFD").replace(/[\u0300-\u036f]/g, "")
+                    .toUpperCase()
+                    .indexOf(
+                        e.target.value
+                            .normalize("NFD").replace(/[\u0300-\u036f]/g, "")
+                            .toUpperCase()
+                    );
+                if(resultIndex2 > -1){
+                    var arrSubAction = a.parentElement.querySelector(".subActionContainer").querySelectorAll(".form-check");
+                    Array.from(arrSubAction).forEach(vA => vA.classList.remove("d-none"));
+                }
+            }
+
+            var noView = this.modal.querySelector(".actionContainer").querySelectorAll(".d-none");
+            if(noView.length > 0){
+                this.modal.querySelector(".btnFiltroAction").classList.remove("d-none");
+            }else{
+                this.modal.querySelector(".btnFiltroAction").classList.add("d-none");
+            }
+        }); 
+
+        this.modal.querySelector(".btnFiltroAction").addEventListener("click", () => {
+            var arrViewAction = this.modal.querySelector(".actionContainer").querySelectorAll(".d-none");
+            for(var a of arrViewAction){
+                a.classList.remove("d-none");
+            }
+            this.modal.querySelector(".btnFiltroAction").classList.add("d-none");
+            this.modal.querySelector(".inpSearchAction").focus();
+        });
+
+        this.modal.querySelector(".btnGuardar").addEventListener("click",async ()=>{
+            await this.guardarUsuario();
+        });
+
+    }
+
+    async guardarUsuario(){
+
+        var val = true;
+        if(!this.selectUser){
+            val = false;
+        }
+
+        if(!val){
+            showToast("Formulario","Debe seleccionar un usuario","bg-danger");
+            return;
+        }
+
+        PantallaCarga(1,document.body);
+        var respuesta = await autoFetch("api/agregarUserMaestro",{
+            "idUserMaestro" : this.selectUser.idusuario,
+            "action" : this.form.action,
+            "_token" : document.getElementById("csrf_token").value,
+        });
+        PantallaCarga(0,document.body);
+
+        if(respuesta.success){
+            if(respuesta.data.newUser){
+                let newUser = respuesta.data.newUser;
+                var existe = globalUser.some(user => user.id == newUser.id);
+                if (!existe) {
+                    this.onCreateUserCallBack(newUser);
+                }
+            }
+        }else{
+            showAlert({title : "Error", message : respuesta.message});  
+        }        
+    }
+
+    onCreateUser(callback) {
+        this.onCreateUserCallBack = callback;
+    }
+
+    renderView() {
+        this.modal.querySelector(".viewLogin").textContent = this.selectUser?.login_usuario ?? "";
+        this.modal.querySelector(".viewNombre").textContent = this.selectUser?.nombre_usuario ?? "";
+        this.modal.querySelector(".viewEmail").textContent = this.selectUser?.mail_usuario ?? "";
+        this.modal.querySelector(".viewDep").textContent = this.selectUser?.nombre_centrocosto ?? "";
+
+        this.listarActionEdit();
+    }
+
+    async openForm() {
+        if(this.arrSearch.length == 0){
+            await this.getUserMaestro();
+        }
+        $(this.modal).modal("show");
+    }
+
+    async getUserMaestro(){
+        PantallaCarga(1,document.body);
+        var respuesta = await autoFetch("api/getUserMaestro",{
+            "_token" : document.getElementById("csrf_token").value,
+        });
+        PantallaCarga(0,document.body);
+        if(respuesta.success){
+            
+            this.arrSearch.length = 0;
+            for(var uss of respuesta.data){
+                this.arrSearch.push({
+                    "valor" : JSON.stringify(uss) ,
+                    "nombre" : uss.nombre_usuario,
+                    "HtmlNombre" : `
+                        <div class="d-flex justify-content-between align-items-center p-0">
+                            <div class="txtSearch">
+                                ${uss.nombre_usuario}
+                            </div>
+                            <div>
+                                <i class="bi bi-person-vcard text-body-secondary" style="font-size: 25px;"></i>
+                            </div>
+                        </div>`,
+                });
+            }
+
+        }else{
+            showAlert({title : "Error", message : respuesta.message});  
+        }
+    }
+
+    iniciarBuscador(){
+        this.buscador = crearInpBuscadorHtml({arrData : this.arrSearch,direccion : "abajo", autoExpand : true});
+        this.buscador.inpTexto.placeholder = "Buscar usuario";
+        this.modal.querySelector(".userSearchContainer").innerHTML = "";
+        this.modal.querySelector(".userSearchContainer").append(this.buscador.elemento);
+    }    
+
+
+    listarActionEdit(){
+        this.modal.querySelector(".actionContainer").innerHTML = "";
+        arrActions.sort((a, b) => 
+            a.nombre_rol.localeCompare(b.nombre_rol) ||
+            a.nombre.localeCompare(b.nombre)        
+        );
+        var lastRol = null;
+        let rolC = null;                                               
+        for(let a of arrActions){
+
+            if(a.nombre_rol != lastRol){
+                rolC = document.createElement("div");
+                rolC.innerHTML = `
+                    <div class="actionGroup">
+                        <span>- </span>
+                        <span data-tipo="groupAction" class="rolLabel">${a.nombre_rol[0].toUpperCase() + a.nombre_rol.slice(1)}</span>
+                        <div class="subActionContainer mt-1 ps-2">
+                        
+                        </div>
+                    </div> 
+                `;
+                this.modal.querySelector(".actionContainer").append(rolC);
+            }
+
+            if(rolC){
+                let d = document.createElement("div");
+                d.classList.add("form-check");
+                d.innerHTML = `
+                    <label data-tipo="action" class="actionLabel form-check-label">
+                        <input class="inpAction form-check-input" type="checkbox">
+                        ${a.nombre}
+                    </label>
+                `; 
+
+                let inpCheck = d.querySelector(".inpAction");
+                
+                inpCheck.addEventListener("change", () => {
+                  
+                    var aForm = this.form.action.find(af => af.id == a.id);
+                    if(aForm){
+                        var index = this.form.action.indexOf(aForm);
+                        this.form.action.splice(index,1);
+                    }
+                    //crea la action y cancela si es redundante
+                    var aValue = structuredClone(a);
+                    if(inpCheck.checked){
+                        aValue.action = "add";
+                    }else{
+                        return;
+                    }
+
+                    this.form.action.push(aValue);             
+                    console.log(this.form.action);
+                });
+                
+                rolC.querySelector(".subActionContainer").append(d);
+            }
+            lastRol = a.nombre_rol;
+        }
+    }
+
 
 }
 
@@ -102,6 +432,12 @@ class UserList{
     container = null;
 
     btnFiltro = null;
+
+    onEditUserCallBack = null;
+
+    onlockUserCallBack = null;
+    
+    onUnlockUserCallBack = null;
 
     constructor(globalUser,globalGroup){
         
@@ -146,7 +482,7 @@ class UserList{
                             ${uss.nombre}
                         </div>
                         <div>
-                            <i class="bi bi-person-vcard" style="font-size: 25px; color: var(--letraColor2)"></i>
+                            <i class="bi bi-person-vcard text-body-secondary" style="font-size: 25px;"></i>
                         </div>
                     </div>`,
             });
@@ -162,7 +498,7 @@ class UserList{
                             ${group.nombre}
                         </div>
                         <div>
-                            <i class="bi bi-building-fill" style="font-size: 25px; color: var(--letraColor2)"></i>
+                            <i class="bi bi-building-fill text-body-secondary" style="font-size: 25px;"></i>
                         </div>
                     </div>`,
             });
@@ -221,14 +557,18 @@ class UserList{
         this.listarAllUser();
     }
  
-    listarAllUser(){
+    async listarAllUser(){
         let template = document.getElementById("plantillas").querySelector(".viewUserRow");
         let tableBody = document.getElementById("bodyDocs");
 
-        tableBody.innerHTML = "";
         tableBody.classList.remove("show");
-        var valFiltro = false;
+        
+        await new Promise(resolve => setTimeout(resolve, 200)); // espera a que se oculte los resultados actuales
 
+        tableBody.innerHTML = "";
+        
+
+        var valFiltro = false;
         for(let user of this.globalUser){
             if(user.view == true){
                 let view = template.cloneNode(true);
@@ -246,9 +586,8 @@ class UserList{
             this.btnFiltro.classList.add("d-none");
         }
 
-        setTimeout(() =>{
-            tableBody.classList.add("show");
-        },200);
+        tableBody.classList.add("show");
+
 
     }    
 
@@ -260,7 +599,28 @@ class UserList{
 
         var strGrupo = user.groups.map(g => g.nombre).join(", ");
         
-        view.querySelector(".txtGrupo").textContent = strGrupo;
+        if(strGrupo != ""){
+            view.querySelector(".txtGrupo").textContent = strGrupo;
+            view.querySelector(".iconGrupo").classList.remove("bi-dash-lg");
+            view.querySelector(".iconGrupo").classList.add("bi-building-fill");
+        }else{
+            view.querySelector(".iconGrupo").classList.remove("bi-building-fill");
+            view.querySelector(".iconGrupo").classList.add("bi-dash-lg");
+            view.querySelector(".txtGrupo").textContent = ``;
+        }
+
+        var menu = view.querySelector(".dropdown");
+        menu.querySelector(".btnBloquear").classList.add("d-none");
+        menu.querySelector(".btnDesbloquear").classList.add("d-none");
+
+        if(user.activo){
+            menu.querySelector(".btnBloquear").classList.remove("d-none");
+        }else{
+            menu.querySelector(".btnDesbloquear").classList.remove("d-none");
+        }
+
+
+
         view.querySelector(".viewGrupo").title = strGrupo;
 
     }
@@ -301,9 +661,15 @@ class UserList{
 
         menu.querySelector(".btnEditar").addEventListener("click", () => {
             modalActive = true;
-            editorUser.openEdit({"view" : view,"user" : user});
+            this.onEditUserCallBack?.({ view, user });
         });
 
+        menu.querySelector(".btnBloquear").addEventListener("click", () => {
+            this.onlockUserCallBack?.({ view, user });
+        });
+        menu.querySelector(".btnDesbloquear").addEventListener("click", () => {
+            this.onUnlockUserCallBack?.({ view, user });
+        });
 
         view.addEventListener("resaltar",(e)=>{
             view.classList.add("fila-editada");
@@ -323,6 +689,17 @@ class UserList{
 
     }
 
+    onEditUser(callback) {
+        this.onEditUserCallBack = callback;
+    }
+
+    onlockUser(callback){
+        this.onlockUserCallBack = callback;
+    }
+    onUnlockUser(callback){
+        this.onUnlockUserCallBack = callback;
+    }
+
 }
 
 class UserEdit{
@@ -338,12 +715,60 @@ class UserEdit{
         "action" : [],
     }
 
+    /**
+        * @type {(view: HTMLElement, user: Object) => void}
+    */
+    onUserUpdated = null;
+
     constructor({
         "modal": modal,
+        "onUserUpdated": onUserUpdated,
     }){
         this.modal = modal;
+        this.onUserUpdated = onUserUpdated;
 
         this.bindEvents();
+    }
+
+
+    async guardarCambios() {
+        console.log(this.form.action);
+        console.log(this.form.group);
+        console.log(this.user);
+
+        var val = true;
+
+        if(this.form.action.length == 0 && this.form.group.length == 0){
+            val = false;
+        }
+
+        if(!val){
+            showToast("Formulario","no ha realizado ningun cambio", "bg-danger");
+            return;
+        }
+        
+
+        PantallaCarga(1,document.body);
+        var respuesta = await autoFetch("api/updateUserEdit",{
+            "userId" : this.user.id,
+            "action" : this.form.action,
+            "group" : this.form.group,
+            "_token" : document.getElementById("csrf_token").value,
+        });
+        PantallaCarga(0,document.body);
+        if(respuesta.success){
+            
+            if(respuesta.data.usuario){
+                Object.assign(this.user, respuesta.data.usuario);
+                this.user.view = true;
+                this.renderView();
+
+            }
+            showToast("Cambios realizados", "Los cambios se guardaron correctamente.", "bg-success");
+            // actualizar y renderizar todo
+        }else{
+            showAlert({title : "Error", message : respuesta.message});  
+        }        
     }
 
     async openEdit({"view": view,"user":user}) {
@@ -364,6 +789,48 @@ class UserEdit{
                 )
             );
         }
+    }
+    
+    async lockUser({"view": view,"user":user}) {
+
+        if(!await showAlert({title : "Bloquear usuario", message : "¿Esta seguro de realizar esta operacion?",confirm: true})){
+            return;
+        }
+
+        PantallaCarga(1,document.body);
+        var respuesta = await autoFetch("api/bloquearUsuario",{
+            "userId" : user.id,
+            "_token" : document.getElementById("csrf_token").value,
+        });
+        PantallaCarga(0,document.body);
+        if(respuesta.success){
+            user.activo = false;
+            showToast("Operación exitosa",respuesta.message,"bg-success")
+        }else{
+            await showAlert({title : "Error", message : respuesta.message});
+        }
+
+    }
+
+    async unlockUser({"view": view,"user":user}) {
+
+        if(!await showAlert({title : "Desbloquear usuario", message : "¿Esta seguro de realizar esta operacion?",confirm: true})){
+            return;
+        }
+
+        PantallaCarga(1,document.body);
+        var respuesta = await autoFetch("api/desbloquearUsuario",{
+            "userId" : user.id,
+            "_token" : document.getElementById("csrf_token").value,
+        });
+        PantallaCarga(0,document.body);
+        if(respuesta.success){
+            user.activo = true;
+            showToast("Operación exitosa",respuesta.message,"bg-success")
+        }else{
+            await showAlert({title : "Error", message : respuesta.message});
+        }
+
     } 
 
     async getDataUser(){
@@ -393,14 +860,21 @@ class UserEdit{
         this.modal.querySelector(".viewNombre").textContent = this.user.nombre;
         this.modal.querySelector(".viewEmail").textContent = this.user.email;
         this.modal.querySelector(".viewGrupo").textContent = `[ ${strGrupo} ]`;
-        //renderUser(view,user);
+        
+        
+        this.onUserUpdated(this.view, this.user);
+        
         this.listarGroupEdit();
         this.listarActionEdit();
         $(this.modal).modal("show");
     }
 
-
     bindEvents() {
+
+        //btn guardar cambios
+        this.modal.querySelector(".btnGuardar").addEventListener("click",(e)=>{
+            this.guardarCambios();
+        });
         //buscador para los grupos
         this.modal.querySelector(".inpSearchGroup").addEventListener("input",(e)=>{
             var arrViewGroup = this.modal.querySelector(".groupContainer").querySelectorAll(".form-check");
@@ -431,7 +905,7 @@ class UserEdit{
 
         //quita filtro en el buscador de grupo
         this.modal.querySelector(".btnFiltroGroup").addEventListener("click", () => {
-            var arrViewGroup = modal.querySelector(".groupContainer").querySelectorAll(".form-check");
+            var arrViewGroup = this.modal.querySelector(".groupContainer").querySelectorAll(".form-check");
             for(var v of arrViewGroup){
                 v.classList.remove("d-none");
             }
@@ -482,6 +956,7 @@ class UserEdit{
             }else{
                 this.modal.querySelector(".btnFiltroAction").classList.add("d-none");
             }
+
         }); 
 
         this.modal.querySelector(".btnFiltroAction").addEventListener("click", () => {
@@ -489,11 +964,43 @@ class UserEdit{
             for(var a of arrViewAction){
                 a.classList.remove("d-none");
             }
-            this.modal.querySelector(".btnFiltroGroup").classList.add("d-none");
+            this.modal.querySelector(".btnFiltroAction").classList.add("d-none");
             this.modal.querySelector(".inpSearchAction").focus();
         });
 
+
+
+        // eventos del modal
+        this.modal.addEventListener('hidden.bs.modal', function (event) {
+            if(ActView.userRow){
+                ActView.userRow.dispatchEvent(
+                    new CustomEvent(
+                        "resaltarOff", 
+                        {
+                            detail : {}                 
+                        }
+                    )
+                );
+            }
+        });
+
+        this.modal.addEventListener('show.bs.modal', function (event) {
+            if(ActView.userRow){
+                ActView.userRow.dispatchEvent(
+                    new CustomEvent(
+                        "resaltar", 
+                        {
+                            detail : {
+                                "permanente" : true,
+                                "tiempo" : 1
+                            },                       
+                        }
+                    )
+                );
+            }    
+        });
     }
+
 
 
     listarGroupEdit(){
@@ -542,30 +1049,34 @@ class UserEdit{
     }
 
     listarActionEdit(){
-
         this.modal.querySelector(".actionContainer").innerHTML = "";
-
         arrActions.sort((a, b) => 
             a.nombre_rol.localeCompare(b.nombre_rol) ||
             a.nombre.localeCompare(b.nombre)        
         );
-       
-        
         var lastRol = null;
-        
         let rolC = null;                                               
         for(let a of arrActions){
 
             if(a.nombre_rol != lastRol){
                 rolC = document.createElement("div");
                 rolC.innerHTML = `
-                    <div class="actionGroup">
-                        <span>- </span>
-                        <span data-tipo="groupAction" class="rolLabel">${a.nombre_rol[0].toUpperCase() + a.nombre_rol.slice(1)}</span>
-                        <div class="subActionContainer mt-1 ps-2">
-                        
+                  
+
+                    <div class="">
+
+                        <div class="rolLabel text-body-secondary">
+                            [+] ${a.nombre_rol[0].toUpperCase() + a.nombre_rol.slice(1)}
                         </div>
-                    </div> 
+
+                        <div class="subActionContainer ps-4">
+
+
+                        </div>
+
+                    </div>
+
+
                 `;
                 this.modal.querySelector(".actionContainer").append(rolC);
             }
@@ -617,10 +1128,8 @@ class UserEdit{
             }
             lastRol = a.nombre_rol;
         }
-
-
-
     }
 
+    
 
 }

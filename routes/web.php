@@ -24,6 +24,11 @@ Route::middleware(['auth',"Action:2"])->group(function () {// administrar usuari
     Route::get('/core/usuarios', [CoreUserCtr::class, 'viewCrudUsuario'])->name('coreUsuarios');
     Route::post('/core/api/getDataUserCrud', [CoreUserCtr::class, 'getDataUserCrud']);
     Route::post('/core/api/getDataUserEdit', [CoreUserCtr::class, 'getDataUserEdit']);
+    Route::post('/core/api/updateUserEdit', [CoreUserCtr::class, 'updateUserEdit']);
+    Route::post('/core/api/getUserMaestro', [CoreUserCtr::class, 'getUserMaestro']);
+    Route::post('/core/api/bloquearUsuario', [CoreUserCtr::class, 'bloquearUsuario']);
+    Route::post('/core/api/desbloquearUsuario', [CoreUserCtr::class, 'desbloquearUsuario']);
+    Route::post('/core/api/agregarUserMaestro', [CoreUserCtr::class, 'agregarUserMaestro']);
 });
 
 use App\Jobs\NotifyPendingOrders;

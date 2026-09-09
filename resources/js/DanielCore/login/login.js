@@ -11,7 +11,13 @@ let arrOrigin = JSON.parse(
 console.log(arrOrigin)
 inicio();
 function inicio(){
-    loginController();
+    try{
+        loginController();
+    }catch(e){
+
+    }
+    PantallaCarga(0,document.body);
+
 }
 
 function loginController(){

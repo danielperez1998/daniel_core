@@ -198,20 +198,23 @@ export function showAlert({ title, message, confirm = false }) {
             resolve(false);
         };
 
-        // Limpiar DOM al cerrar
+
         modalElement.addEventListener('hidden.bs.modal', () => {
             modalElement.remove();
         });
 
-        modalAlerta.show();
+        
         modalElement.addEventListener('shown.bs.modal', function () {
             okBtn.focus();
         });
 
+        modalAlerta.show();
+
         const backdrop = document.querySelector('.modal-backdrop:last-child');
-        backdrop.classList.add('session-expired')                
+        backdrop.classList.add('session-expired');
     });
 }
+
 let bloqueoTeclado = function(e) {
     e.preventDefault();
     e.stopPropagation();
@@ -226,12 +229,12 @@ export function PantallaCarga(activa,elementoCarga){
             var newDivCarga = divcarga.cloneNode(true);
             elementoCarga.append(newDivCarga);
 
-            newDivCarga.style.display = "block";
+            newDivCarga.classList.remove("d-none");
             $('#basePagina :input').prop('tabindex', -1);
             $('#basePagina a').prop('tabindex', -1);
             document.addEventListener('keydown', bloqueoTeclado, true);
         }else if(activa == 0){
-            divcarga.style.display = "none";
+            divcarga.classList.add("d-none");
             $('#basePagina :input').prop('tabindex', 1);
             $('#basePagina a').prop('tabindex', 1);
             document.removeEventListener('keydown', bloqueoTeclado, true);
@@ -486,6 +489,8 @@ export async function navegar(ruta){
 }
 
 export function showToast(title, message, color) {
+
+
     let container = document.getElementById('toast-container');
 
     let toastEl = document.getElementById("plantillas").querySelector(".toastTemplate").cloneNode(true);
@@ -494,7 +499,7 @@ export function showToast(title, message, color) {
     toastEl.querySelector('.me-auto').textContent = title; // Cambiamos el título
     toastEl.querySelector('.toast-body').innerHTML = message; // Cambiamos el mensaje
     toastEl.querySelector('small').textContent = new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit',second: '2-digit', hour12: false }); // timestamp
-
+    
     if(color){
         toastEl.querySelector('.colorAlert').setAttribute("class","me-2 rounded-circle " + color);
     }else{

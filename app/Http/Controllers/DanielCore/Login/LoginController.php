@@ -103,8 +103,7 @@ class LoginController
                 }
             }
 
-            
-            if($user){
+            if($user?->activo){
                 RateLimiter::clear($key);
 
                 $registroResult = $modelUsuario->registrarTokenDispositivo($user->id,$data["tokenDispositivo"],$data["plataforma"]);
@@ -172,7 +171,7 @@ class LoginController
                 }
             }
 
-            if($user){
+            if($user?->activo){
                 Auth::login($user);
 
                 $actions = $modelUsuario->getActions($user->id);
