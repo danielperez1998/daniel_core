@@ -468,37 +468,46 @@
                         </div>
                     </div>
 
-                    <div class="mt-3" >
+                    <div class="mt-3 grupoUserView" >
 
                         <div class="d-flex gap-2">
                             <div class="input-group mb-2" style="max-width: 350px">
-                                <input type="text" class="inpSearchGroup form-control"  placeholder="Buscar Grupo">
-                                <span class="input-group-text text-body-secondary">
+                                <input type="text" class="inpSearch form-control"  placeholder="Buscar grupo">
+                                <div class="btnSearch btn btn-outline-secondary input-group-text">
                                     <i class="bi bi-search"></i>
-                                </span>
+                                </div>
                             </div>
                             <div>
-                                <button class="btnFiltroGroup btn btn-darkcustom d-none">
+                                <button class="btnFiltro btn btn-secondary d-none">
                                     <i class="bi bi-funnel"></i>
                                 </button>
                             </div>
                         </div>
 
-                        <div class="groupContainer contenedorRadioButton p-3 shadow" style="max-width: none !important; min-height: 150px ">
-    
+                        <div class="contenedorRadioButton shadow" 
+                            style="
+                            max-width: none !important;
+                            height:250px;
+                            display:flex;
+                            flex-direction:column;
+                            overflow:hidden;
+                        ">
+                            <div class="checkContainer p-3" style="flex:1; overflow:auto;">
+
+                            </div>
                         </div>
                     </div>
-                    <div class="mt-3" >
+                    <div class="mt-3 actionView" >
 
                         <div class="d-flex gap-2">
                             <div class="input-group mb-2" style="max-width: 350px">
-                                <input type="text" class="inpSearchAction form-control"  placeholder="Buscar Accion">
-                                <span class="input-group-text text-body-secondary">
+                                <input type="text" class="inpSearch form-control"  placeholder="Buscar Accion">
+                                <div class="btnSearch btn btn-outline-secondary input-group-text">
                                     <i class="bi bi-search"></i>
-                                </span>
+                                </div>
                             </div>
                             <div>
-                                <button class="btnFiltroAction btn btn-darkcustom d-none">
+                                <button class="btnFiltro btn btn-secondary d-none">
                                     <i class="bi bi-funnel"></i>
                                 </button>
                             </div>
@@ -512,7 +521,7 @@
                             flex-direction:column;
                             overflow:hidden;
                         ">
-                            <div class="actionContainer p-3" style="flex:1; overflow:auto;">
+                            <div class="checkContainer p-3" style="flex:1; overflow:auto;">
 
                             </div>
                         </div>
@@ -654,17 +663,17 @@
                     </div>
                     
                     
-                    <div class="mt-3" >
+                    <div class="mt-3 actionView" >
 
                         <div class="d-flex gap-2">
                             <div class="input-group mb-2" style="max-width: 350px">
-                                <input type="text" class="inpSearchAction form-control"  placeholder="Buscar Accion">
-                                <span class="input-group-text text-body-secondary">
+                                <input type="text" class="inpSearch form-control"  placeholder="Buscar Accion">
+                                <div class="btnSearch btn btn-outline-secondary input-group-text">
                                     <i class="bi bi-search"></i>
-                                </span>
+                                </div>
                             </div>
                             <div>
-                                <button class="btnFiltroAction btn btn-darkcustom d-none">
+                                <button class="btnFiltro btn btn-secondary d-none">
                                     <i class="bi bi-funnel"></i>
                                 </button>
                             </div>
@@ -673,16 +682,16 @@
                         <div class="contenedorRadioButton shadow" 
                             style="
                             max-width: none !important;
-                            height:350px;
+                            height:400px;
                             display:flex;
                             flex-direction:column;
                             overflow:hidden;
                         ">
-                            <div class="actionContainer p-3" style="flex:1; overflow:auto;">
+                            <div class="checkContainer p-3" style="flex:1; overflow:auto;">
 
                             </div>
                         </div>
-                    </div>                    
+                    </div>                 
 
 
                 </div>                
@@ -714,10 +723,10 @@
                         <div class="" style="max-width: 450px; min-width: 150px; width: 100%;">
                             <div class="containerSearch">
 
-                                <section style="width: 100%;" class="autocompleteHtml">
+                                <section style="width: 100%;" class="autocompleteHtml ">
                                     <input class="form-control" type="text" autocomplete="off" placeholder="Buscar usuario">
                                     <input type="hidden" value="">
-                                    <div class="autocompleteHtml-listcontainer abajo" style="display:none;">
+                                    <div class="autocompleteHtml-listcontainer abajo shadow" style="display:none;">
                                         <div class="autocompleteHtml-scroll" tabindex="-1">
                                             <div class="autocompleteHtml-list"></div>
                                         </div>
@@ -874,7 +883,7 @@
             <section style="width: 100%;" id="autoCompletHtmlElement" class="autocompleteHtml">
                 <input class="form-control" type="text" autocomplete="off" placeholder="Buscar">
                 <input type="hidden" value="">
-                <div class="autocompleteHtml-listcontainer" style="display:none;">
+                <div class="autocompleteHtml-listcontainer shadow-lg" style="display:none;">
                     <div class="autocompleteHtml-scroll" tabindex="-1">
                         <div class="autocompleteHtml-list">
     

@@ -31,9 +31,13 @@ class Group extends Model
         $group = config('danielCore.tables.groups');
         //$origin = config('danielCore.tables.user_origin');
         //->join($origin,"$origin.id","$users.fk_origin")
-
+        $origin = config('danielCore.tables.user_origin');
         $allGroup = DB::table($group)
-            ->select("*")
+            ->select(
+                "$group.*",
+                "$origin.nombre as nombre_origin" 
+            )
+            ->join("$origin","$group.fk_origin","$origin.id")
             ->get();
 
         return $allGroup;
