@@ -44,7 +44,9 @@ class LoginController
             
             
             if ($menu && $menu->isNotEmpty()) {
-                return redirect()->route($menu->first()->route); // aqui validar si esta en web o no, la db debe tener que tipo de menu es
+                
+                return redirect()->route($menu->first()->route); 
+                // aqui validar si esta en web o no, la db debe tener que tipo de menu es
             }
             
             return redirect()->route('sinPermisos');

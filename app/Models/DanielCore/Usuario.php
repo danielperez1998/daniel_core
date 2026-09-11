@@ -197,6 +197,9 @@ class Usuario extends Authenticatable
 
     public function bloquearUsuario($id){
         $user = config('danielCore.tables.users');
+        $sessions = config('danielCore.tables.sessions');
+        $sanctum = config('danielCore.tables.personal_access_tokens');
+
         $connPg = DB::connection('pgsql');
 
         $actualizados = $connPg->table($user)
@@ -205,7 +208,20 @@ class Usuario extends Authenticatable
                 'activo' => false
             ]);
 
+
+
         $resultado = $actualizados > 0;
+
+        if($resultado){
+
+            $connPg->table($sessions)
+                ->where('user_id', $id)
+                ->delete();
+
+            $connPg->table($sanctum)
+                ->where('tokenable_id', $id)
+                ->delete();
+        }
 
         return $resultado;
     }
@@ -297,10 +313,6 @@ class Usuario extends Authenticatable
                 if(count($actionAdd) > 0){
                     $connPg->table("$action_user")
                     ->insertOrIgnore($actionAdd);
-
-                    logger()->info(
-                        json_encode($actionAdd, JSON_PRETTY_PRINT | JSON_UNESCAPED_UNICODE)
-                    );
                 }
     
                 if(count($actionRemove) > 0){
@@ -308,12 +320,19 @@ class Usuario extends Authenticatable
                     ->whereIn("fk_action",$actionRemove)
                     ->where("fk_user", $data["userId"])
                     ->delete();
-
-                    logger()->info(
-                        json_encode($actionRemove, JSON_PRETTY_PRINT | JSON_UNESCAPED_UNICODE)
-                    );
-
                 }
+
+
+                $sessions = config('danielCore.tables.sessions');
+                $sanctum = config('danielCore.tables.personal_access_tokens');
+
+                $connPg->table($sessions)
+                    ->where('user_id', $data["userId"])
+                    ->delete();
+
+                $connPg->table($sanctum)
+                    ->where('tokenable_id', $data["userId"])
+                    ->delete();
     
             });
             $dataReturn["val"] = true;

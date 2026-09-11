@@ -251,6 +251,7 @@ class CreateUserMaestro{
                 var existe = globalUser.some(user => user.id == newUser.id);
                 if (!existe) {
                     this.onCreateUserCallBack(newUser);
+                    $(this.modal).modal("hide");
                 }
             }
         }else{
@@ -273,6 +274,9 @@ class CreateUserMaestro{
         if(this.arrSearch.length == 0){
             await this.getUserMaestro();
         }
+        this.form.action.length = 0;
+        this.form.group.length = 0;
+        this.selectUser = null;
 
         this.actionController.init({
             onchange : (inpCheck,data)=>{
