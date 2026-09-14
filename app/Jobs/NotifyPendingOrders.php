@@ -8,8 +8,6 @@ use App\Models\DanielCore\Usuario;
 use App\Models\AppOc\Oc;
 
 
-use Kreait\Firebase\Messaging\CloudMessage;
-use Kreait\Laravel\Firebase\Facades\Firebase;
 
 use App\Jobs\SendPendingOrders;
 
@@ -42,6 +40,11 @@ class NotifyPendingOrders implements ShouldQueue
             }
                 
             if(count($user->dispositivos) == 0 ){
+                continue;
+            }
+
+            $actions = $modelUsuario->getActions($user->id);
+            if(!$actions->firstWhere('id', 1)){
                 continue;
             }
 

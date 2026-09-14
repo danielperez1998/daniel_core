@@ -9,7 +9,6 @@ use Illuminate\Support\Facades\DB;
 use Illuminate\Foundation\Auth\User as Authenticatable;
 use Illuminate\Support\Facades\Log;
 use App\Models\DanielCore\Group;
-use Google\Rpc\RetryInfo;
 use Illuminate\Support\Facades\Hash;
 use Laravel\Sanctum\HasApiTokens;
 
@@ -646,8 +645,6 @@ class Usuario extends Authenticatable
             ->whereIn("$disp.fk_user",$ids)
             ->get()
             ->groupBy("fk_user");
-
-
 
 
         foreach($allUser as $u){

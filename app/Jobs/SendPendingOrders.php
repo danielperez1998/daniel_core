@@ -84,6 +84,8 @@ class SendPendingOrders implements ShouldQueue
                             $notify["body"] = $orden['proveedor'] . "\n" .
                                             $orden['moneda'] . ' ' .
                                             $this->formatearMonto($orden['monto']);
+                            $notify["fecha_utc"] = now()->utc();
+                            
                             $valAlguna = true;
                             
 
