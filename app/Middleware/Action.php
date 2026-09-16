@@ -25,7 +25,7 @@ class Action
                 ], 403);
             }
 
-            return response()->view('DanielCore.Error.error_view', [
+            return response()->view('core::Error.error_view', [
                 'message' => 'Acción no disponible.',
                 'code' => 403,
             ], 403);

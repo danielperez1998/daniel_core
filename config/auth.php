@@ -1,6 +1,6 @@
 <?php
 
-use App\Models\DanielCore\Usuario;
+;
 
 return [
 
@@ -64,7 +64,7 @@ return [
     'providers' => [
         'users' => [
             'driver' => 'eloquent',
-            'model' => env('AUTH_MODEL', Usuario::class),
+            'model' => App\Core\Models\Usuario::class,
         ],
 
         // 'users' => [

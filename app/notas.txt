@@ -8,6 +8,9 @@ solo te dire un pequeño resumen y reglas para facilitarte la vida.
 esta diseñado para trabajar con modulos, el mas importante es "Core". ese administra la identidad del usuario
 te recomiendo que cualquier nueva ruta de identidad, lo agregues en ese modulo, para no tener logicas de login random repartidas por el sistema
 
+cada modulo puede contener un sistema web y app, no agregues mas de una app o un sistema web en un modulo o tendras una ensalada
+para web y app, menu service te resuelve la navegacion segun los permisos del usuario, la variable de la clase tiene el menu
+puede agregar tantos submenus como quieras es recursivo, el id que usa es el mismo de la accion en la base de datos
 
 -------------------- rutas
 en app

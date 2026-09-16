@@ -17,7 +17,9 @@ return [
         'user_group' => 'user_group',
         //tokens de sesion para laravel
         'sessions' => 'sessions',
-        'menu' => 'menu',
+        //cada accion pertenece a un sistema
+        'systems' => 'systems',
+        
         'personal_access_tokens' => 'personal_access_tokens',
         'dispositivos' => 'dispositivos',
     ],

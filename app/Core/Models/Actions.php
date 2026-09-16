@@ -11,10 +11,18 @@ class Actions extends Model
     public function getAllActions(){
         $action = config('danielCore.tables.actions');
 
-        $actions = DB::table( config('danielCore.tables.actions'))
-            ->select(config('danielCore.tables.actions').".*")
+        $actions = DB::table($action)
+            ->select("$action.*")
             ->get();
             
         return $actions;
     }
+
+    public function getSystems($id_uss){
+        $systems = config('danielCore.tables.systems');
+
+
+
+    }
+
 }

@@ -7,6 +7,7 @@ use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\RateLimiter;
 use Illuminate\Http\Request;
 use App\Core\Models\Usuario;
+use App\Core\Service\MenuService;
 
 class LoginController
 {
@@ -16,7 +17,6 @@ class LoginController
         $ip = $request->ip();
         $key = 'login-app:' . $ip;
 
-        logger()->info('Intentos: ' . RateLimiter::attempts($key));
 
         if (RateLimiter::tooManyAttempts($key, 5)) {
             $seconds = RateLimiter::availableIn($key);
@@ -37,6 +37,8 @@ class LoginController
 
         $data = $request->json()->all();
         $modelUsuario = new Usuario();
+        $menuService = new MenuService();
+
         $origin = $modelUsuario->getOrigin($data["origen"]);
 
         if($origin){
@@ -66,8 +68,9 @@ class LoginController
                     $id = $accessToken->accessToken->id;
     
                     $actions = $modelUsuario->getActions($user->id);
-                    $menu = $modelUsuario->getMenu($user->id);
+                    $menu = $menuService->getMenu($actions);
     
+
                     $modelUsuario->sanctumSetSessionData($id,[
                         'actions' => $actions,
                         'menu' => $menu,                    

@@ -21,6 +21,8 @@ class CoreServiceProvider extends ServiceProvider
             'core'
         );
 
+        
+
         Route::prefix('core')
             ->middleware('web')
             ->group(app_path('Core/routes/web.php'));

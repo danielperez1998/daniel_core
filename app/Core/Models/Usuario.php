@@ -534,26 +534,6 @@ class Usuario extends Authenticatable
         return null;
     }
 
-    public function getMenu($idUss){
-        
-        $menu = config('danielCore.tables.menu');
-        $action = config('danielCore.tables.actions');
-        $action_user = config('danielCore.tables.user_action');
-
-        $menuItem = DB::table($menu)
-            ->join($action_user,"$action_user.fk_action","$menu.fk_action") 
-            ->join($action,"$action.id","$action_user.fk_action") 
-            ->where("$action_user.fk_user",$idUss)
-            ->select("$menu.*")
-            ->orderBy("$menu.orden_default", 'asc')
-            ->orderBy("$action.core", 'asc')
-            ->get()
-            ->unique('id')
-            ->values();
-                
-        return $menuItem;
-    }
-
     public function getActions($idUss){
 
         $actions = DB::table( config('danielCore.tables.actions'))
@@ -567,7 +547,7 @@ class Usuario extends Authenticatable
             return $item;
         });
 
-        return $actions;
+        return $actions->toArray();
 
     }
 
