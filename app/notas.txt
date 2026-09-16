@@ -1,0 +1,48 @@
+arreglatelas tu
+
+
+-------------- estructura
+
+solo te dire un pequeño resumen y reglas para facilitarte la vida.
+
+esta diseñado para trabajar con modulos, el mas importante es "Core". ese administra la identidad del usuario
+te recomiendo que cualquier nueva ruta de identidad, lo agregues en ese modulo, para no tener logicas de login random repartidas por el sistema
+
+
+-------------------- rutas
+en app
+cada modulo tiene sus rutas, y el prefijo de esas rutas esta en app/tu_modulo/Providers, ese provider debe registrarse en en bootrap/provider para que reconozca tus rutas
+para saber que rutas tiene el sistema puedes ejecutar "php artisan route:list"
+
+muy importante separar entre las rutas web y api, lo mismo para los controller porque acceden a los datos de la sesion un poco diferente, asi no se te mezclan
+los controller no es tan necesario separarlo pero a mi me acomoda, cosa tuya.
+
+
+------------------- Providers
+
+en provider usar, es sumamente importante o el middleware auth de laravel no te va a funcionar y ni error te va a lanzar asi que cuidadito o te consumira una tarde entera sin saber que pasa. 
+->middleware('api') 
+o 
+->middleware('web')
+
+-------------------usuarios
+
+los ids de los usuarios NUNCA, pero NUNCA DEBEN ELIMINARSE, EN NINGUN CASO, PARA QUE NINGUN subistema que use los ids en cache en otra db se desincronice
+
+
+------------------ vistas
+cada modulo tiene sus vistas y js
+para usarlas debes registrar las vistas en providers, revisa el core como esta
+y desde el controller debes especificar el prefijo que le diste 
+ejemplo 
+        $this->loadViewsFrom(
+            app_path('Core/Resources/views'),
+            'core' // este es el que define para que despues llames a las vistas con "core::"
+        );
+y en el controlador 
+    
+    return view('core::Usuario.usuario');
+
+
+
+

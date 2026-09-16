@@ -1,0 +1,10 @@
+<?php
+
+use Illuminate\Support\Facades\Route;
+
+use App\Core\Controllers\Api\LoginController;
+Route::post('loginAppValidate', [LoginController::class, 'loginAppValidate']); // sin sesion
+
+Route::middleware(['auth:sanctum'])->group(function () { // inventario app
+    Route::post('logoutApp', [LoginController::class, 'logoutApp']); // sin sesion
+});
