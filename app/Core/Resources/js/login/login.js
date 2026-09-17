@@ -72,7 +72,8 @@ function loginController(){
             "_token" : document.getElementById("_token").value,
         };
         await PantallaCarga(1,document.body);
-        var respuesta = await autoFetch('json/loginValidate',data);
+        // solo porque esta vista es llamada desde la raiz fuera del modulo tiene la ruta especial con el prefijo
+        var respuesta = await autoFetch('/core/json/loginValidate',data);
             console.log(respuesta);
 
         if(respuesta.success){

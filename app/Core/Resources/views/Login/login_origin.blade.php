@@ -199,7 +199,7 @@
  
     </style>
 </head>
-<body data-app="core" data-view="login" style="overflow: auto; background-color: var(--colorBg1)" data-bs-theme="light">
+<body data-view="login" style="overflow: auto; background-color: var(--colorBg1)" data-bs-theme="light">
     <script>
         oldTheme();
         function oldTheme (){

@@ -515,7 +515,7 @@
         }
     </style>
 </head>
-<body data-app="core" data-view="sin_permisos">
+<body data-view="sin_permisos">
 
 
 

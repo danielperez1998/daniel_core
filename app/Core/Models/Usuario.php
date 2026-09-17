@@ -551,6 +551,25 @@ class Usuario extends Authenticatable
 
     }
 
+    public function getSystems($id_uss){
+        
+        $actionTable = config('danielCore.tables.actions');
+        $user_action = config('danielCore.tables.user_action');
+        $systemTable = config('danielCore.tables.systems');
+        
+
+        $systems = DB::table($user_action)
+            ->join($actionTable,"$actionTable.id","$user_action.fk_action")
+            ->join("$systemTable","$systemTable.id","$actionTable.fk_system")
+            ->where("$user_action.fk_user",$id_uss)
+            ->select("$systemTable.*")
+            ->distinct()
+            ->get();    
+
+        return $systems;
+
+    }    
+
 
 
     public function getOrigin($id){

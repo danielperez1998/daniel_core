@@ -13,7 +13,17 @@ class LoginController
 {
 
     public function home(){
-        return view('core::Home.home');
+        $user = Auth::user();
+        /** @var \App\Models\DanielCore\Usuario $user */
+
+
+        $modelUsuario = new Usuario();
+
+        $systems = $modelUsuario->getSystems($user->id);
+
+        return view('core::Home.home',[
+            'systems' => $systems
+        ]);
     }
 
     public function sinPermisos(){

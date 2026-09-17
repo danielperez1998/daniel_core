@@ -18,7 +18,7 @@ if(document.getElementById("btnLogout")){
         await autoFetch('/core/json/cerrarSesion',data);
     
         localStorage.setItem("logout", Date.now());
-        window.location.href = "/core/login";
+        window.location.href = "/login";
     }
 }
 

@@ -18,11 +18,6 @@ class Actions extends Model
         return $actions;
     }
 
-    public function getSystems($id_uss){
-        $systems = config('danielCore.tables.systems');
 
-
-
-    }
 
 }

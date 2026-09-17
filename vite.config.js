@@ -8,7 +8,10 @@ export default defineConfig({
             input: [
                 'app/Core/Resources/js/app.js',
             ],
-            refresh: true,
+            refresh: [
+                'app/Core/Resources/views/**/*.blade.php',
+                'app/App_ordenes/Resources/views/**/*.blade.php',
+            ],
         }),
         tailwindcss(),
     ],

@@ -1,0 +1,68 @@
+import { autoFetch,PantallaCarga,showAlert,crearInpBuscadorHtml, showToast, consumirStream} from "../lib/general";
+
+const arrSystem = JSON.parse(
+    document.getElementById('systems-data').textContent
+);
+
+
+
+inicio();
+
+async function inicio(){
+    try{
+        listarSistemas();
+    }catch(e){
+        console.log(e)
+    }
+
+    PantallaCarga(0,document.body);
+}
+
+ function listarSistemas(){
+    const template = document.getElementById("plantillas").querySelector(".viewSistema");
+    let container = document.getElementById("systemContainer");
+    container.innerHTML = "";
+    for(let system of arrSystem){
+        let view = template.cloneNode(true);
+
+        renderSystem(view,system);
+        actionSystem(view,system);
+
+        container.append(view);
+
+    }
+
+ }
+
+ function renderSystem(view,system){
+    var viewIcon = view.querySelector(".viewIcon");
+    var viewTitle = view.querySelector(".viewTitle");
+    var viewText = view.querySelector(".viewText");
+
+    if(system.id == 1){
+        viewIcon.innerHTML = `<i class="bi bi-box-seam fs-3"></i>`;
+        viewTitle.innerHTML = `Administración`;
+        viewText.innerHTML = `Gestiona usuarios, roles y permisos de acceso del sistema`;
+    }else if(system.id == 2){
+
+    }
+
+ }
+
+ function actionSystem(view,system){
+    if(system.id == 1){
+        view.addEventListener("click",()=>{
+            window.location.href = "/core";
+        });    
+    }else if(system.id == 2){
+        view.addEventListener("click",(e)=>{
+
+        });          
+
+    }else{
+        view.addEventListener("click",(e)=>{
+            showAlert({title:"Error",message:"El sistema aun no esta configurado para su acceso"});
+        });          
+    }
+
+ }

@@ -4,17 +4,16 @@ use Illuminate\Support\Facades\Route;
 
 use App\Core\Controllers\Web\LoginController;
 
-Route::redirect('/', '/core/login');
 
-Route::get('/login', [LoginController::class, 'showLogin'])->name('coreLogin');
-
+//falta la rutade llegada para el core,
+// ya estan las del sistema fuera aqui en el de rutas de laravel que usa las funciones del core
+// este modulo necesita una ruta vacia que ya considera /core
+//y esa debe validar que accesos a este sistema tiene y enviar a la priemra ruta o a una vista sin permisos
 
 Route::post('/json/cerrarSesion', [LoginController::class, 'logout']); // sin sesion
 Route::post('/json/loginValidate', [LoginController::class, 'loginValidate']); // sin sesion
-
 Route::middleware(['auth'])->group(function () {// usuario sin ningun permiso que tenga vista
     Route::get('/sinPermisos', [LoginController::class, 'sinPermisos'])->name('sinPermisos');
-    Route::get('/home', [LoginController::class, 'home'])->name('home');
 });
 
 //core user mantenedor
