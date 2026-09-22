@@ -3,8 +3,7 @@
 use Illuminate\Support\Facades\Route;
 
 use App\Core\Controllers\Web\LoginController;
-
-
+use App\Core\Service\MenuService;
 //falta la rutade llegada para el core,
 // ya estan las del sistema fuera aqui en el de rutas de laravel que usa las funciones del core
 // este modulo necesita una ruta vacia que ya considera /core
@@ -12,8 +11,30 @@ use App\Core\Controllers\Web\LoginController;
 
 Route::post('/json/cerrarSesion', [LoginController::class, 'logout']); // sin sesion
 Route::post('/json/loginValidate', [LoginController::class, 'loginValidate']); // sin sesion
-Route::middleware(['auth'])->group(function () {// usuario sin ningun permiso que tenga vista
-    Route::get('/sinPermisos', [LoginController::class, 'sinPermisos'])->name('sinPermisos');
+
+Route::middleware(['auth'])->group(function (){
+    Route::get('/', function () {
+
+
+        $menuService = new MenuService(session('actions', []));
+        $menu = $menuService->getMenuWeb();
+        $first = $menuService->getfirstWebRoute();
+
+        if ($first) {
+            return redirect()->to(
+                url()->current().$first['route']
+            );
+        }
+
+        return response()->view('core::Error.error_view', [
+            'title' => 'Sin secciones disponibles',
+            'message' => 'No tienes permisos para acceder a ninguna sección de este sistema.',
+            'backUrl' => route('home'),
+            'backText' => 'Volver al inicio',
+            'code' => 403,
+        ], 403);
+
+    });
 });
 
 //core user mantenedor
@@ -30,9 +51,7 @@ Route::middleware(['auth',"Action:2"])->group(function () {// administrar usuari
 });
 
 Route::middleware(['auth',"Action:3"])->group(function () {
-
     Route::get('/hola', function () {
         return 'Hola';
     });
-
 });

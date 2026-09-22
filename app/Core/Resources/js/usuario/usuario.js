@@ -1,13 +1,16 @@
 
 import { autoFetch,PantallaCarga,showAlert,crearInpBuscadorHtml, showToast, consumirStream} from "../lib/general";
 import {} from "../lib/session";
-
+import { v4 as uuidv4 } from "uuid";
 
 let globalUser = [];
 let globalGroup = [];
 
 const arrActions = JSON.parse(
     document.getElementById('arrActions-data').textContent
+);
+const arrMenu = JSON.parse(
+    document.getElementById('arrMenu-data').textContent
 );
 
 
@@ -20,12 +23,12 @@ let editorUser = null;
 let userList = null;
 let selectOrigin = null;
 let createUserMaestro = null;
+let menu = null;
 
 inicio();
 
 async function inicio(){
     try{
-
         await getDataCrud();
         userList = new UserList(globalUser,globalGroup);
     
@@ -78,6 +81,11 @@ async function inicio(){
             btnOpen: document.getElementById("btnAgregarUsuario"),       
         });
 
+        menu = new Menu({
+            "arrMenu" : arrMenu,
+            "container" : document.getElementById("menuBtnContainer"),
+        });
+
     }catch(e){
         console.log(e)
     }
@@ -109,10 +117,128 @@ async function getDataCrud(){
 
 }
 
+class Menu {
 
-// para administar la creacion del usuario segun el origen maestro
-// hay que definir en la vista como se administrara la creacion de los diferentes origenes
-// visualmente hablando, donde estaran los accesos
+    arrMenu = null;
+    container = null;
+
+    onchange = null;
+
+    expandTemplate = null;
+    collapseTemplate = null;
+    itemFinalTemplate = null;
+
+    constructor({
+        "arrMenu": arrMenu,
+        "container": container,
+    }) {
+        this.arrMenu = arrMenu;
+        this.container = container;
+
+        this.expandTemplate = document.createElement("div");
+        this.expandTemplate.className = "d-flex justify-content-between btn btn-dark align-items-center p-0";
+        this.expandTemplate.innerHTML = `
+            <button type="button" class="btnNavigate w-100 text-start border-0 bg-transparent btn btn-dark">
+                <span class="txtItem">
+                    Usuarios
+                </span>
+            </button>
+            <button type="button" class="me-2 btnExpand border-0 bg-transparent btn btn-dark" data-bs-toggle="collapse" aria-expanded="true">
+                <i class="bi bi-chevron-down"></i>
+            </button>
+        `;
+        this.collapseTemplate = document.createElement("div");
+        this.collapseTemplate.className = "collapse show";
+        this.collapseTemplate.innerHTML = `
+        
+        `;
+
+        this.itemFinalTemplate = document.createElement("button");
+        this.itemFinalTemplate.type = "button";
+        this.itemFinalTemplate.className = "btn btn-dark w-100 text-start";
+        
+
+        this.listarMenu();
+    }
+
+    init({
+        "onchange": onchange,
+    }) {
+        this.onchange = onchange;
+    }
+
+    listarMenu() {
+
+        this.container.innerHTML = "";
+
+        const menu = this.crearNivel(this.arrMenu);
+
+        this.container.appendChild(menu);
+    }
+
+    crearNivel(items) {
+
+        const container = document.createElement("div");
+
+        items.forEach(item => {
+
+            const tieneHijos = item.child && item.child.length > 0;
+
+            if (tieneHijos) {
+
+                const collapseId = `menu-${item.action_id}`;
+
+                let viewItem = this.expandTemplate.cloneNode(true);
+                viewItem.querySelector(".txtItem").textContent = item.label;
+                viewItem.querySelector(".btnExpand").setAttribute("data-bs-target", `#${collapseId}`);
+                viewItem.querySelector(".btnExpand").setAttribute("aria-controls", `${collapseId}`);
+                viewItem.querySelector(".btnNavigate").disabled = !item.permiso;
+                viewItem.querySelector(".btnNavigate").addEventListener("click", () => {
+                    if (this.onchange) {
+                        this.onchange(item);
+                    }
+                });
+
+                let collapse = this.collapseTemplate.cloneNode(true);
+                collapse.id = collapseId;
+                collapse.addEventListener('show.bs.collapse', (e) => {
+                    viewItem.querySelector(".btnExpand").classList.remove('rotated');
+                });
+                collapse.addEventListener('hide.bs.collapse', () => {
+                    viewItem.querySelector(".btnExpand").classList.add('rotated');
+                });
+                collapse.addEventListener('show.bs.collapse', (e) => {
+                    e.stopPropagation();
+                });
+
+                collapse.addEventListener('hide.bs.collapse', (e) => {
+                    e.stopPropagation();
+                });                
+
+                const hijos = this.crearNivel(item.child);
+                hijos.classList.add("ms-3");
+
+                collapse.appendChild(hijos);
+                container.appendChild(viewItem);
+                container.appendChild(collapse);
+
+            }else{
+                let viewItem = this.itemFinalTemplate.cloneNode(true);
+                viewItem.disabled = !item.permiso;
+                viewItem.textContent = `${item.label}`;
+                viewItem.addEventListener("click", () => {
+                    if (this.onchange) {
+                        this.onchange(item);
+                    }
+                });
+                container.appendChild(viewItem);
+            }
+
+        });
+
+        return container;
+    }
+}
 
 class selectUserOrigin{
     
@@ -144,7 +270,6 @@ class selectUserOrigin{
     bindEvents(){
         this.btnOpen.addEventListener("click",()=>{
             $(this.modal).modal("show");
-            console.log("aaaaaaa")
         });
 
         this.modal.querySelector(".btnCrear").addEventListener("click",()=>{
@@ -196,13 +321,14 @@ class CreateUserMaestro{
     }){
         this.modal = modal;
 
-        this.actionController = new checkExpandSearch({
-            view : this.modal.querySelector(".actionView"),
+
+        this.actionController = new checkAccordeon({
+            accordeon : this.modal.querySelector(".actionAccordion"),
             arrData : arrActions,
-            keyGrupo : "nombre_rol",
-            keycheck : "nombre",
-            keyId : "id",
-        });
+            keyTitle : "sistema",
+            keySubTitle : "nombre_rol",
+            keyCheck : "nombre",
+        });        
 
         this.iniciarBuscador();
         this.bindEvents();
@@ -294,7 +420,6 @@ class CreateUserMaestro{
                 }
 
                 this.form.action.push(aValue);             
-                console.log(this.form.action);                
 
             },
             onList : (inpCheck,data)=>{
@@ -347,7 +472,6 @@ class CreateUserMaestro{
     }    
 
 }
-
 
 class UserList{
 
@@ -654,13 +778,14 @@ class UserEdit{
         "onUserUpdated": onUserUpdated,
     }){
         this.modal = modal;
-        this.actionController = new checkExpandSearch({
-            view : this.modal.querySelector(".actionView"),
+        this.actionController = new checkAccordeon({
+            accordeon : this.modal.querySelector(".actionAccordion"),
             arrData : arrActions,
-            keyGrupo : "nombre_rol",
-            keycheck : "nombre",
-            keyId : "id",
+            keyTitle : "sistema",
+            keySubTitle : "nombre_rol",
+            keyCheck : "nombre",
         });
+
         this.grupoController = new checkExpandSearch({
             view : this.modal.querySelector(".grupoUserView"),
             arrData : globalGroup,
@@ -675,9 +800,6 @@ class UserEdit{
 
 
     async guardarCambios() {
-        console.log(this.form.action);
-        console.log(this.form.group);
-        console.log(this.user);
 
         var val = true;
 
@@ -740,18 +862,15 @@ class UserEdit{
                     if(inpCheck.checked){
                         aValue.action = "add";
                         if(aUser){
-                            console.log(this.form.action);
                             return;
                         }
                     }else{
                         aValue.action = "remove";
                         if(!aUser){
-                            console.log(this.form.action);
                             return;
                         } 
                     }
                     this.form.action.push(aValue);             
-                    console.log(this.form.action);
 
                 },
                 onList : (inpCheck,data)=>{
@@ -778,18 +897,15 @@ class UserEdit{
                     if(inpCheck.checked){
                         gValue.action = "add";
                         if(gUser){
-                            console.log(this.form.group);
                             return;
                         }
                     }else{
                         gValue.action = "remove";
                         if(!gUser){
-                            console.log(this.form.group);
                             return;
                         } 
                     }
                     this.form.group.push(gValue);
-                    console.log(this.form.group);
                 },                
                 onList : (inpCheck,data)=>{
                     let gUser = this.user.groups.find(gu => gu.id == data.id);
@@ -923,7 +1039,155 @@ class UserEdit{
     }
 }
 
+class checkAccordeon{
 
+    arrData = [];
+    accordeon = null;
+
+    keyTitle = null;
+    keySubTitle = null;
+    keyCheck = null;
+
+    itemTemplate = null;
+    checkTemplate = null;
+    subTitleTemplate = null;
+
+    onchange = null;
+    onList = null;
+
+    constructor({
+        "arrData" : arrData,
+        "accordeon" : accordeon,
+        "keyTitle" : keyTitle,
+        "keySubTitle" : keySubTitle,
+        "keyCheck" : keyCheck,        
+    }){
+        this.arrData = arrData;
+        this.accordeon = accordeon; 
+        this.keyTitle = keyTitle;
+        this.keySubTitle = keySubTitle;
+        this.keyCheck = keyCheck;        
+    }
+
+    init({
+        "onchange": onchange,
+        "onList": onList,
+    }){
+
+        this.onchange = onchange;
+        this.onList = onList;
+
+        this.itemTemplate = document.createElement("div");
+        this.itemTemplate.classList.add("accordion-item");
+        this.itemTemplate.innerHTML = `
+            <h2 class="accordion-header">
+                <button
+                    style="background-color: transparent; color: inherit; box-shadow: none;"
+                    class="accordion-button collapsed" type="button" data-bs-toggle="collapse">
+                </button>
+            </h2>
+
+            <div class="accordion-collapse collapse">
+                <div class="accordion-body bg-body-secondary">
+                </div>
+            </div>
+        `;
+
+        this.checkTemplate = document.createElement("div");
+        this.checkTemplate.classList.add("ms-3");
+        //${a.nombre}
+        this.checkTemplate.innerHTML = `
+            <div class="form-check">
+                <label data-tipo="action" class="form-check-label">
+                    <input class="inpCheck form-check-input" type="checkbox">
+                    <span class="checkLabel"></span>
+                </label>
+            </div>
+        `;
+
+        this.subTitleTemplate = document.createElement("div");
+        this.subTitleTemplate.classList.add("mb-2","mt-1", "border", "rounded", "p-2","shadow","bg-body");
+        this.subTitleTemplate.innerHTML = `
+            <div class="d-flex mb-2">
+                <div class="subTitle pe-1 ps-1" style="font-family: monospace;" data-state="expanded">-</div>
+                <span class="subTitleTxt"></span>
+            </div>
+            <div class="subTitleBody">
+
+            </div>
+        `;
+
+
+        this.listarAccordeon();     
+    }
+
+    listarAccordeon() {
+
+        this.accordeon.innerHTML = "";
+
+        this.arrData.sort((a, b) => 
+            a[this.keyTitle].localeCompare(b[this.keyTitle]) ||
+            a[this.keySubTitle].localeCompare(b[this.keySubTitle]) ||
+            a[this.keyCheck].localeCompare(b[this.keyCheck])
+        );
+
+        let currentTitle = null;
+        let currentSubTitle = null;
+
+        let item = null;
+        let bodyItem = null;
+        let subtitle = null;
+
+        for (const data of this.arrData) {
+
+            // Cambió el título principal
+            if (data[this.keyTitle] !== currentTitle) {
+
+                currentTitle = data[this.keyTitle];
+                currentSubTitle = null;
+
+                item = this.itemTemplate.cloneNode(true);
+
+                const button = item.querySelector(".accordion-button");
+                button.textContent = currentTitle;
+                
+                
+                const id = `accordion-${uuidv4()}`;
+                button.dataset.bsTarget = `#${id}`;
+                button.setAttribute("aria-controls", id);
+                item.querySelector(".accordion-collapse").id = id;
+
+                bodyItem = item.querySelector(".accordion-body");
+
+                this.accordeon.appendChild(item);
+            }
+
+            // Cambió el subtítulo
+            if (data[this.keySubTitle] !== currentSubTitle) {
+                currentSubTitle = data[this.keySubTitle];
+                
+                subtitle = this.subTitleTemplate.cloneNode(true);
+                subtitle.querySelector(".subTitleTxt").textContent = currentSubTitle;
+
+                bodyItem.appendChild(subtitle);
+            }
+
+            // Checkbox
+            const check = this.checkTemplate.cloneNode(true);
+
+            check.querySelector(".checkLabel").textContent = data[this.keyCheck];
+
+            const inpCheck = check.querySelector(".inpCheck");
+            this.onList?.(inpCheck, data);
+            inpCheck.addEventListener("change", () => {
+                this.onchange?.(inpCheck, data);
+            });
+            
+            subtitle.querySelector(".subTitleBody").appendChild(check);
+        }
+    }
+
+}
 
 class checkExpandSearch{
 
@@ -1072,9 +1336,10 @@ class checkExpandSearch{
         }
     }
 
+    
+
     filtrarCheck(search){
 
-        // recorre todos los bloques de rol
         let arrBloqueGrupo = this.container.querySelectorAll(".bloqueGrupo");
 
         for(let bloqueView of arrBloqueGrupo){
@@ -1125,31 +1390,27 @@ class checkExpandSearch{
         
         let expandBtn = bloqueView.querySelector(".expandGrupo");
 
-        let arrActions = bloqueView
+        let arrChecks = bloqueView
             .querySelector(".expandArea")
             .querySelectorAll(".form-check");
 
         let arrHidden = bloqueView
             .querySelector(".expandArea")
             .querySelectorAll(".form-check.d-none");
-        /*
-        console.log(viewRol);
-        console.log(`hidden: ${arrHidden.length}`);
-        console.log(`actions: ${arrActions.length}`);
-        */
+
         if(arrHidden.length == 0){
             expandBtn.dataset.state = "expanded";
             expandBtn.innerText = "[-]";
             return;
         }
 
-        if(arrHidden.length == arrActions.length){
+        if(arrHidden.length == arrChecks.length){
             expandBtn.dataset.state = "collapsed";
             expandBtn.innerText = "[+]";
             return;
         }
 
-        if(arrHidden.length > 0 && arrHidden.length < arrActions.length){
+        if(arrHidden.length > 0 && arrHidden.length < arrChecks.length){
             expandBtn.dataset.state = "filtered";
             expandBtn.innerText = "[~]";
             return;

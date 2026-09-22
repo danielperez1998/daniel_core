@@ -7,7 +7,6 @@ use Illuminate\Support\Facades\Auth;
 use Illuminate\Http\Request;
 use App\Core\Models\Usuario;
 use Illuminate\Support\Facades\RateLimiter;
-use App\Core\Service\MenuService;
 
 class LoginController
 {
@@ -24,31 +23,6 @@ class LoginController
         return view('core::Home.home',[
             'systems' => $systems
         ]);
-    }
-
-    public function sinPermisos(){
-        
-        $user = Auth::user();
-        /** @var \App\Models\DanielCore\Usuario $user */
-
-
-        $modelUsuario = new Usuario();
-        $menuService = new MenuService();
-        
-        $actions = $modelUsuario->getActions($user->id);
-        $menu = $menuService->getMenu($actions);
-
-        session([
-            'actions' => $actions,
-            'menu' => $menu,
-        ]);
-
-
-        if ($menu && $menu->isNotEmpty()) {
-            return redirect()->route($menu->first()->route);
-        }
-
-        return view('core::Error.sin_permisos');
     }
 
     public function showLogin(){
@@ -85,7 +59,6 @@ class LoginController
 
         $data = $request->json()->all();
         $modelUsuario = new Usuario();
-        $menuService = new MenuService();
 
         $origin = $modelUsuario->getOrigin($data["origen"]);
 
@@ -111,19 +84,16 @@ class LoginController
                 Auth::login($user);
 
                 $actions = $modelUsuario->getActions($user->id);
-                $menu = $menuService->getMenu($actions);
                 
                 session([
                     'passDate' => $user->fecha_password,
                     'actions' => $actions,
-                    'menu' => $menu,
                 ]);
 
                 return response()->json([
                     'message' => "login exitoso",
                     'redirect' => session()->pull('url.intended', '/'),
                     'actions' => $actions,
-                    'menu' => $menu,
                 ],200);
             }
         }

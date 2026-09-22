@@ -535,11 +535,19 @@ class Usuario extends Authenticatable
     }
 
     public function getActions($idUss){
+        
+        $t_user_action = config('danielCore.tables.user_action');
+        $t_action = config('danielCore.tables.actions');
+        $t_system = config('danielCore.tables.systems');
 
-        $actions = DB::table( config('danielCore.tables.actions'))
-            ->join(config('danielCore.tables.user_action'),config('danielCore.tables.actions').".id",config('danielCore.tables.user_action').".fk_action")
-            ->where("fk_user",$idUss)
-            ->select(config('danielCore.tables.actions').".*")
+        $actions = DB::table("$t_action")
+            ->join("$t_user_action","$t_action.id","$t_user_action.fk_action")
+            ->join("$t_system","$t_system.id","$t_action.fk_system")
+            ->where("$t_user_action.fk_user",$idUss)
+            ->select(
+                "$t_action.*",
+                "$t_system.nombre as sistema"
+            )
             ->get();
 
         $actions->transform(function ($item) {

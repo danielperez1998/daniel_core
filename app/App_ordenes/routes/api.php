@@ -14,5 +14,4 @@ Route::middleware(['auth:sanctum', 'Action:1'])->group(function () { // inventar
     Route::post('getOc', [OcController::class, 'getOc']);
     Route::post('aprobarOcs', [OcController::class, 'aprobarOcs']);
     Route::post('rechazarOc', [OcController::class, 'rechazarOcs']);
-
 });

@@ -26,12 +26,15 @@ class Action
             }
 
             return response()->view('core::Error.error_view', [
-                'message' => 'Acción no disponible.',
+                'title' => 'Acción no disponible',
+                'message' => 'No tienes permisos para realizar esta acción.',
+                'backUrl' => url()->previous(),
+                'backText' => 'Volver',
                 'code' => 403,
             ], 403);
         }
         
-        $this->addDataToRequest($request);
+        $this->addDataToRequest($request,$actionId);
 
         return $next($request);
     }
@@ -55,30 +58,21 @@ class Action
         return collect($actions)->contains('id', $actionId);
     }
 
-    private function addDataToRequest($request): void{
+    private function addDataToRequest($request,$actionId): void{
         $actions = [];
-        $menu = [];
-        $passDate = null;
-
         if ($request->user()) {
             $token = $request->user()->currentAccessToken();
             if ($token) {
                 $sessionData = json_decode($token->session_data, true);
-
                 $actions = $sessionData['actions'] ?? [];
-                $menu = $sessionData['menu'] ?? [];
                 $passDate = $sessionData['passDate'] ?? null;
             } else {
                 $actions = $request->session()->get('actions', []);
-                $menu = $request->session()->get('menu', []);
                 $passDate = $request->session()->get('passDate', null);
             }
         }
-
         $request->attributes->set('actions', $actions);
-        $request->attributes->set('menu', $actions);
-        $request->attributes->set('passDate', $passDate);
-
+        $request->attributes->set('action_id', $actionId);
     }    
 
 

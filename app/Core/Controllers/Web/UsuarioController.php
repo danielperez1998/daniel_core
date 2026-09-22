@@ -7,6 +7,7 @@ use Illuminate\Http\Request;
 use App\Core\Models\Actions;
 use App\Core\Models\Group;
 use App\Core\Models\Usuario;
+use App\Core\Service\MenuService;
 
 class UsuarioController
 {
@@ -157,16 +158,22 @@ class UsuarioController
         ],200);
     }
 
-    public function viewCrudUsuario(){
+    public function viewCrudUsuario(Request $request){
         
+
+
         $modelUsuario = new Usuario();
         $modelAction = new Actions();
+
         $origins = $modelUsuario->getAllOrigin();
         $actions = $modelAction->getAllActions();
         $arrOrigin = $modelUsuario->getAllOrigin();
   
 
-        $menu = session('menu');        
+        $sesion_actions = $request->attributes->get('actions');        
+        $actionId = $request->attributes->get('action_id');
+        $menuService = new MenuService($sesion_actions, $actionId);
+        $menu = $menuService->getMenuWeb();       
 
         return view('core::Usuario.usuario', [
             'arrOrigin' => $origins,

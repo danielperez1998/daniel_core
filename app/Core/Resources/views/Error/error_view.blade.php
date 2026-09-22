@@ -10,69 +10,46 @@
     
     <script src="https://code.jquery.com/jquery-4.0.0.min.js"></script>
     <style>
-        *{
-            margin:0;
-            padding:0;
-            box-sizing:border-box;
-        }
 
-        body{
-            font-family: Arial, Helvetica, sans-serif;
-            background: rgba(26, 32, 44, 1);
-            height:100vh;
-            display:flex;
-            justify-content:center;
-            align-items:center;
-        }
-
-        .container{
-            text-align:center;
-            padding:40px;
-        }
-
-        .code{
-            font-size:120px;
-            font-weight:700;
-            color:#d1d5db;
-            line-height:1;
-        }
-
-        .message{
-            color:#d1d5db;
-            margin-top:15px;
-            font-size:24px;
-            font-weight:500;
-        }
-
-        .back{
-            margin-top:25px;
-        }
-
-        .back a{
-            text-decoration:none;
-            color:white;
-            background:#2563eb;
-            padding:10px 18px;
-            border-radius:6px;
-        }
-
-        .back a:hover{
-            background:#1d4ed8;
-        }
     </style>
 </head>
-<body>
+<body data-bs-theme="light" class="bg-body-secondary text-body">
 
-<div class="container">
-    <div class="code">{{ $code }}</div>
-    <div class="message">{{ $message }}</div>
+    <script>
+        oldTheme();
+        function oldTheme (){
+            var savedTheme = localStorage.getItem('theme') || 'light';
+            document.body.setAttribute('data-bs-theme', savedTheme);
+        } 
+    </script>
 
-    <div class="back">
-        <button class="btn btn-success" onclick="window.location.href='/'">
-            Salir
-        </button>
-    </div>
-</div>
+    <main class="container min-vh-100 d-flex align-items-center justify-content-center">
+
+        <div class="card border-0 shadow-lg text-center" style="max-width: 600px; width: 100%;">
+            <div class="card-body p-5">
+
+                <div class="display-1 fw-bold text-body mb-3">
+                    {{ $code }}
+                </div>
+
+                <h1 class="h3 fw-bold mb-3 text-body">
+                    {{ $title }}
+                </h1>
+
+                <p class="fs-5 text-body-secondary mb-4">
+                    {{ $message }}
+                </p>
+
+                <a href="{{ $backUrl }}" class="btn btn-success px-4">
+                    <i class="bi bi-arrow-left me-2"></i>
+                    {{ $backText ?? 'Volver' }}
+                </a>
+
+            </div>
+        </div>
+
+    </main>
+
     <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.2/dist/js/bootstrap.bundle.min.js" integrity="sha384-C6RzsynM9kWDrMNeT87bh95OGNyZPhcTNXj1NW7RuBCsyN/o0jlpcV8Qyq46cDfL" crossorigin="anonymous"></script>
 
 </body>

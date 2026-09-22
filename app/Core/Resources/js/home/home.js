@@ -44,19 +44,22 @@ async function inicio(){
         viewTitle.innerHTML = `Administración`;
         viewText.innerHTML = `Gestiona usuarios, roles y permisos de acceso del sistema`;
     }else if(system.id == 2){
-
+        viewIcon.innerHTML = `<i class="bi bi-file-earmark-text fs-3"></i>`;
+        viewTitle.innerHTML = `Ordenes de compra`;
+        viewText.innerHTML = `Gestiona aprobaciones y rechazos de las ordenes de compra`;
     }
 
  }
 
  function actionSystem(view,system){
+    console.log(system);
     if(system.id == 1){
         view.addEventListener("click",()=>{
             window.location.href = "/core";
         });    
     }else if(system.id == 2){
         view.addEventListener("click",(e)=>{
-
+            window.location.href = "/app-oc";
         });          
 
     }else{

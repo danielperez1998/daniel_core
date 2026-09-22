@@ -85,8 +85,8 @@ function loginController(){
             }else{
                 location.reload();
             }
-           PantallaCarga(0,document.body);
             setTimeout(async () => {
+                PantallaCarga(0,document.body);
             }, 8000);
         }else{
             await PantallaCarga(0,document.body);

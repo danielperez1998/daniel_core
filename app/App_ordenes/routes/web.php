@@ -2,8 +2,33 @@
 
 use Illuminate\Support\Facades\Route;
 use App\App_ordenes\Jobs\NotifyPendingOrders;
-
+use App\App_ordenes\Service\MenuService;
 // prefijo app-oc
+Route::middleware(['auth'])->group(function (){
+    Route::get('/', function () {
+
+
+        $menuService = new MenuService(session('actions', []));
+        $menu = $menuService->getMenuWeb();
+        $first = $menuService->getfirstWebRoute();
+
+        if ($first) {
+            return redirect()->to(
+                url()->current().$first['route']
+            );
+        }
+
+        return response()->view('core::Error.error_view', [
+            'title' => 'Sin secciones disponibles',
+            'message' => 'No tienes permisos para acceder a ninguna sección de este sistema.',
+            'backUrl' => route('home'),
+            'backText' => 'Volver al inicio',
+            'code' => 403,
+        ], 403);
+
+    });
+});
+
 
 Route::get('/test-notification', function () {
     NotifyPendingOrders::dispatch();

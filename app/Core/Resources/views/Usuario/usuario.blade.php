@@ -302,7 +302,18 @@
             white-space: nowrap;
             vertical-align: middle;
         }
+        .accordion-button:focus:not(:focus-visible) {
+            box-shadow: none;
+            outline: none;
+        }
 
+        .btnExpand {
+            transition: transform 0.2s ease;
+        }
+
+        .btnExpand.rotated {
+            transform: rotate(180deg);
+        }
 
 
     </style>
@@ -352,18 +363,7 @@
 
                         
                
-                            <button
-                               
-                                class="menu-button"
-                                style="width: 100%; text-align: left;"
-                            >
-                                <span style="display:inline-block; width: 10px;">
 
-                                    
-                                </span>
-
-                             
-                            </button>
                
                     </div>
 
@@ -498,32 +498,11 @@
                         </div>
                     </div>
                     <div class="mt-3 actionView" >
-
-                        <div class="d-flex gap-2">
-                            <div class="input-group mb-2" style="max-width: 350px">
-                                <input type="text" class="inpSearch form-control"  placeholder="Buscar Accion">
-                                <div class="btnSearch btn btn-outline-secondary input-group-text">
-                                    <i class="bi bi-search"></i>
-                                </div>
-                            </div>
-                            <div>
-                                <button class="btnFiltro btn btn-secondary d-none">
-                                    <i class="bi bi-funnel"></i>
-                                </button>
-                            </div>
+                        <div class="p-2 text-body-secondary">
+                            <h4>Permisos</h4>
                         </div>
-
-                        <div class="contenedorRadioButton shadow" 
-                            style="
-                            max-width: none !important;
-                            height:400px;
-                            display:flex;
-                            flex-direction:column;
-                            overflow:hidden;
-                        ">
-                            <div class="checkContainer p-3" style="flex:1; overflow:auto;">
-
-                            </div>
+                        <div class="accordion actionAccordion shadow">
+                            <!-- Aquí van tus accordion-item -->
                         </div>
                     </div>
 
@@ -664,35 +643,13 @@
                     
                     
                     <div class="mt-3 actionView" >
-
-                        <div class="d-flex gap-2">
-                            <div class="input-group mb-2" style="max-width: 350px">
-                                <input type="text" class="inpSearch form-control"  placeholder="Buscar Accion">
-                                <div class="btnSearch btn btn-outline-secondary input-group-text">
-                                    <i class="bi bi-search"></i>
-                                </div>
-                            </div>
-                            <div>
-                                <button class="btnFiltro btn btn-secondary d-none">
-                                    <i class="bi bi-funnel"></i>
-                                </button>
-                            </div>
+                        <div class="p-2 text-body-secondary">
+                            <h4>Permisos</h4>
                         </div>
-
-                        <div class="contenedorRadioButton shadow" 
-                            style="
-                            max-width: none !important;
-                            height:400px;
-                            display:flex;
-                            flex-direction:column;
-                            overflow:hidden;
-                        ">
-                            <div class="checkContainer p-3" style="flex:1; overflow:auto;">
-
-                            </div>
+                        <div class="accordion actionAccordion shadow">
+                            <!-- Aquí van tus accordion-item -->
                         </div>
                     </div>                 
-
 
                 </div>                
                 <div class="modal-footer d-flex justify-content-between">
