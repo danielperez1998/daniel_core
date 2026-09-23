@@ -318,7 +318,7 @@
     <script src="https://code.jquery.com/jquery-4.0.0.min.js"></script>
 
 </head> 
-<body data-view="home" data-bs-theme="light" class="bg-body-secondary text-body">
+<body data-view="home" data-bs-theme="light" class="bg-body-secondary text-body vh-100 d-flex flex-column">
    
     <script>
         oldTheme();
@@ -328,9 +328,9 @@
         } 
     </script>
 
-    <nav class="navbar navbar-dark bg-dark fixed-top">
+    <nav class="navbar navbar-dark bg-dark sticky-top">
         <div class="container-fluid">
-            <div class="d-flex justify-content-between p-1" style="width: 100%; overflow: auto;">
+            <div class="d-flex flex-wrap justify-content-between p-1" style="width: 100%; overflow: auto;">
                 <div class="col-auto">
                     <div class="d-flex align-items-center gap-2 p-2">
                         <div class="rounded-circle bg-primary text-white d-flex align-items-center justify-content-center" style="min-width:40px; width: 40px; height: 40px;">
@@ -350,7 +350,7 @@
                 </div>
                 <div class="col-auto d-flex align-items-center">
                    
-                    <div class="form-check form-switch text-white" style="margin-top: 10px;">
+                    <div class="form-check form-switch text-white m-2">
                         <input class="form-check-input" type="checkbox" role="switch" id="checkViewMode">
                         <label class="form-check-label" for="checkViewMode">Modo oscuro</label>
                     </div>                        
@@ -363,38 +363,37 @@
     </nav>  
          
     
-    <div class="h-100 d-flex flex-column">
-        <div style="height: 65.45px; width: 100%; min-width: 100%; min-height:65.45px;">
-        </div>
+   
+
         <!-- Contenido principal -->
 
-<div id="content" class="flex-grow-1 p-4 overflow-auto">
+    <div id="content" class="flex-grow-1 overflow-y-auto p-4">
 
-    <div class="container-fluid pt-4">
+        <div class="container-fluid pt-4">
 
-        <div class="mb-4">
-            <h2 class="fw-semibold mb-1">Sistemas</h2>
-            <div class="text-body-secondary">
-                Seleccione el sistema al que desea ingresar.
+            <div class="mb-4">
+                <h2 class="fw-semibold mb-1">Sistemas</h2>
+                <div class="text-body-secondary">
+                    Seleccione el sistema al que desea ingresar.
+                </div>
             </div>
-        </div>
 
-        <div class="row g-4" id="systemContainer">
+            <div class="row g-4" id="systemContainer">
 
-            <!-- Sistema -->
-
+                <!-- Sistema -->
 
 
+
+
+            </div>
 
         </div>
 
     </div>
 
-</div>
 
 
 
-    </div>
   
 
     <div style="display: none;" id="plantillas">

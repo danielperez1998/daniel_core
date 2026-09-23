@@ -24,12 +24,15 @@ async function inicio(){
     container.innerHTML = "";
     for(let system of arrSystem){
         let view = template.cloneNode(true);
-
         renderSystem(view,system);
         actionSystem(view,system);
-
         container.append(view);
+    }
 
+    if(arrSystem.length == 0){
+        container.innerHTML = `
+            <h3 class="text-body-secondary p-4" >No tienes permisos sobre ningun sistema</h3>
+        `;
     }
 
  }

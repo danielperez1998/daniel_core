@@ -343,7 +343,7 @@
 
 
 </head> 
-<body data-view="usuarios" data-bs-theme="light" class="bg-body-secondary text-body">
+<body data-view="usuarios" data-bs-theme="light" class="bg-body-secondary text-body vh-100 d-flex flex-column">
    
     <script>
         oldTheme();
@@ -354,7 +354,7 @@
 
     </script>
 
-    <nav class="navbar navbar-dark bg-dark fixed-top">
+    <nav class="navbar navbar-dark bg-dark sticky-top">
         <div class="container-fluid">
             <div class="d-flex justify-content-between p-1" style="width: 100%; overflow: auto;">
                 <div class="col-auto">
@@ -692,89 +692,86 @@
         </div>
     </div>
 
-    <div class="h-100 d-flex flex-column">
-        <div style="height: 65.45px; width: 100%; min-width: 100%; min-height:65.45px;">
-        </div>
-        <!-- Contenido principal -->
-        <div id="content" class="flex-grow-1 p-4">
+  
+    <div id="content" class="flex-grow-1 overflow-y-auto p-4" >
 
-		            <div id="barraBuscador" class="d-flex flex-wrap gap-2" style="padding: 20px 5px 20px 5px;">
-                        <div class="" style="max-width: 450px; min-width: 150px; width: 100%;">
-                            <div class="containerSearch">
+                <div id="barraBuscador" class="d-flex flex-wrap gap-2" style="padding: 20px 5px 20px 5px;">
+                    <div class="" style="max-width: 450px; min-width: 150px; width: 100%;">
+                        <div class="containerSearch">
 
-                                <section style="width: 100%;" class="autocompleteHtml ">
-                                    <input class="form-control" type="text" autocomplete="off" placeholder="Buscar usuario">
-                                    <input type="hidden" value="">
-                                    <div class="autocompleteHtml-listcontainer abajo shadow" style="display:none;">
-                                        <div class="autocompleteHtml-scroll" tabindex="-1">
-                                            <div class="autocompleteHtml-list"></div>
-                                        </div>
+                            <section style="width: 100%;" class="autocompleteHtml ">
+                                <input class="form-control" type="text" autocomplete="off" placeholder="Buscar usuario">
+                                <input type="hidden" value="">
+                                <div class="autocompleteHtml-listcontainer abajo shadow" style="display:none;">
+                                    <div class="autocompleteHtml-scroll" tabindex="-1">
+                                        <div class="autocompleteHtml-list"></div>
                                     </div>
-                                </section>
-
-                            </div>
-                        </div>
-                        <div class="">
-                            <button class="btnSearch btn btn-darkcustom">Buscar</button>
-                        </div>
-                        <div>
-                            <button class="btnFiltro btn btn-darkcustom d-none">
-                                <i class="bi bi-funnel"></i>
-                            </button>
-                        </div>
-                    </div>
-
-                    <div>
-                        <div class="ms-2 d-flex gap-2 justify-content-between p-2">
-                            <div class="d-flex">
-                                <div id="viewDepFiltro" class="d-none d-flex align-items-center gap-1">
-                                    (
-                                    <i class="bi bi-building-fill-gear" style=" font-size: 1rem;"></i>
-                                    <span id="nameActiveDep">aasdasdasd</span>
-                                    <button type="button" class="d-none btnCloseFav btn p-0 border-0 bg-transparent ms-1" style="color: white;">
-                                        <i class="bi bi-arrow-clockwise text-secondary" style="font-size: 1rem;"></i>
-                                    </button>
-                                    <input type="hidden" id="idDepActualSearch">
-                                    )
                                 </div>
-                            </div>
-                            <div class="pe-1">
-                                <button id="btnAgregarUsuario" class="btn btn-darkcustom btn-sm">
-                                    <i class="bi bi-person-fill-add"></i>
-                                    Crear usuario
-                                </button>                                
-                            </div>
+                            </section>
 
                         </div>
-                        <table id="tablaFileResult" class="table table-hover shadow">
-                            <thead class="">
-                                <tr class="Encabezado">
-                                    <th scope="col" class="text-body-secondary">
-                                        Usuario
-                                        <div id="spinnerExplore" class="spinner-border spinner-border-sm d-none" role="status">
-                                            <span class="visually-hidden">Loading...</span>
-                                        </div>
-                                    </th>
-                                    <th class="text-body-secondary" scope="col">Correo</th>
-                                    <th class="text-body-secondary" scope="col">Grupo</th>
-                                    <th class="text-body-secondary" scope="col" style="width: 20px;"></th>
-                                </tr>
-                            </thead>
-                            <tbody id="bodyDocs" class="fade show">
-                                <tr class="emptyRow" >
-                                    <td><br></td>
-                                    <td></td>
-                                    <td></td>
-                                    <td></td>
-                                </tr> 
-                            </tbody>
-                        </table>
-
-                        
                     </div>
+                    <div class="">
+                        <button class="btnSearch btn btn-darkcustom">Buscar</button>
+                    </div>
+                    <div>
+                        <button class="btnFiltro btn btn-darkcustom d-none">
+                            <i class="bi bi-funnel"></i>
+                        </button>
+                    </div>
+                </div>
 
-        </div>
+                <div>
+                    <div class="ms-2 d-flex gap-2 justify-content-between p-2">
+                        <div class="d-flex">
+                            <div id="viewDepFiltro" class="d-none d-flex align-items-center gap-1">
+                                (
+                                <i class="bi bi-building-fill-gear" style=" font-size: 1rem;"></i>
+                                <span id="nameActiveDep">aasdasdasd</span>
+                                <button type="button" class="d-none btnCloseFav btn p-0 border-0 bg-transparent ms-1" style="color: white;">
+                                    <i class="bi bi-arrow-clockwise text-secondary" style="font-size: 1rem;"></i>
+                                </button>
+                                <input type="hidden" id="idDepActualSearch">
+                                )
+                            </div>
+                        </div>
+                        <div class="pe-1">
+                            <button id="btnAgregarUsuario" class="btn btn-darkcustom btn-sm">
+                                <i class="bi bi-person-fill-add"></i>
+                                Crear usuario
+                            </button>                                
+                        </div>
+
+                    </div>
+                    <table id="tablaFileResult" class="table table-hover shadow">
+                        <thead class="">
+                            <tr class="Encabezado">
+                                <th scope="col" class="text-body-secondary">
+                                    Usuario
+                                    <div id="spinnerExplore" class="spinner-border spinner-border-sm d-none" role="status">
+                                        <span class="visually-hidden">Loading...</span>
+                                    </div>
+                                </th>
+                                <th class="text-body-secondary" scope="col">Correo</th>
+                                <th class="text-body-secondary" scope="col">Grupo</th>
+                                <th class="text-body-secondary" scope="col" style="width: 20px;"></th>
+                            </tr>
+                        </thead>
+                        <tbody id="bodyDocs" class="fade show">
+                            <tr class="emptyRow" >
+                                <td><br></td>
+                                <td></td>
+                                <td></td>
+                                <td></td>
+                            </tr> 
+                        </tbody>
+                    </table>
+
+                    
+                </div>
+
     </div>
+  
   
 
     <div style="display: none;" id="plantillas">

@@ -16,53 +16,6 @@ class MenuService
             'permiso' => false,
             'current_id' => false,
             'child' => [
-                [
-                    'action_id' => 3,
-                    'label' => 'Prueba',
-                    'route' => '/hola',
-                    'permiso' => false,
-                    'current_id' => false,
-                    'child' => [
-
-                    ]
-                ],
-            ]
-        ],
-        [
-            'action_id' => 1,
-            'label' => '1',
-            'route' => '/usuarios',
-            'permiso' => false,
-            'current_id' => false,
-            'child' => [
-                [
-                    'action_id' => 4,
-                    'label' => '2',
-                    'route' => '/hola',
-                    'permiso' => false,
-                    'current_id' => false,
-                    'child' => [
-                        [
-                            'action_id' => 5,
-                            'label' => 'f',
-                            'route' => '/hola',
-                            'permiso' => false,
-                            'current_id' => false,
-                            'child' => []                            
-                        ],
-                        [
-                            'action_id' => 6,
-                            'label' => 'f',
-                            'route' => '/hola',
-                            'permiso' => false,
-                            'current_id' => false,
-                            'child' => []                            
-                        ],
-
-
-
-                    ]
-                ],
             ]
         ],
     ];
