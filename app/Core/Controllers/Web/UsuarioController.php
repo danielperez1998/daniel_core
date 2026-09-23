@@ -8,6 +8,7 @@ use App\Core\Models\Actions;
 use App\Core\Models\Group;
 use App\Core\Models\Usuario;
 use App\Core\Service\MenuService;
+use Illuminate\Support\Facades\Auth;
 
 class UsuarioController
 {
@@ -160,7 +161,8 @@ class UsuarioController
 
     public function viewCrudUsuario(Request $request){
         
-
+        $user = Auth::user();
+        /** @var \App\Models\DanielCore\Usuario $user */
 
         $modelUsuario = new Usuario();
         $modelAction = new Actions();
@@ -179,6 +181,7 @@ class UsuarioController
             'arrOrigin' => $origins,
             'actions' => $actions,
             'menu' => $menu,
+            'usuario' => $user,//aqui
         ]);
         
     }

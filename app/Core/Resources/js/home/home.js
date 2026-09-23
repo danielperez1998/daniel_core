@@ -54,12 +54,15 @@ async function inicio(){
  function actionSystem(view,system){
     console.log(system);
     if(system.id == 1){
+        
         view.addEventListener("click",()=>{
-            window.location.href = "/core";
-        });    
+            navigate("/core");
+        });
+
     }else if(system.id == 2){
+        
         view.addEventListener("click",(e)=>{
-            window.location.href = "/app-oc";
+            navigate("/app-oc");
         });          
 
     }else{
@@ -68,4 +71,12 @@ async function inicio(){
         });          
     }
 
+ }
+
+ function navigate(url){
+    PantallaCarga(1,document.body);
+    window.location.href = url;
+    setTimeout(() => {
+        PantallaCarga(0,document.body);
+    }, 8000);
  }

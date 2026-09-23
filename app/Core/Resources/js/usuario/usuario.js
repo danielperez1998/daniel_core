@@ -12,6 +12,9 @@ const arrActions = JSON.parse(
 const arrMenu = JSON.parse(
     document.getElementById('arrMenu-data').textContent
 );
+const userData = JSON.parse(
+    document.getElementById('user-data').textContent
+);
 
 
 const ActView = {
@@ -84,13 +87,27 @@ async function inicio(){
         menu = new Menu({
             "arrMenu" : arrMenu,
             "container" : document.getElementById("menuBtnContainer"),
+            "onNavigate" : (item)=>{
+                console.log(item);
+                navegar(item.route.substring(1));
+            }
         });
 
+        document.getElementById("nombreUsuario").textContent = userData.nombre;
+        document.getElementById("correoUsuario").textContent = userData.email;
     }catch(e){
         console.log(e)
     }
 
     PantallaCarga(0,document.body);
+}
+
+async function navegar(url) {
+    PantallaCarga(1,document.body);
+    window.location.assign(url);
+    setTimeout(() => {
+        PantallaCarga(0,document.body);
+    }, 8000);
 }
 
 async function getDataCrud(){
@@ -122,7 +139,7 @@ class Menu {
     arrMenu = null;
     container = null;
 
-    onchange = null;
+    onnavigate = null;
 
     expandTemplate = null;
     collapseTemplate = null;
@@ -131,19 +148,20 @@ class Menu {
     constructor({
         "arrMenu": arrMenu,
         "container": container,
+        "onNavigate" : onNavigate = null,
     }) {
         this.arrMenu = arrMenu;
         this.container = container;
 
         this.expandTemplate = document.createElement("div");
-        this.expandTemplate.className = "d-flex justify-content-between btn btn-dark align-items-center p-0";
+        this.expandTemplate.className = "d-flex justify-content-between btn btn-menu align-items-center p-0";
         this.expandTemplate.innerHTML = `
-            <button type="button" class="btnNavigate w-100 text-start border-0 bg-transparent btn btn-dark">
+            <button type="button" class="btnNavigate w-100 text-start border-0 bg-transparent btn text-white">
                 <span class="txtItem">
                     Usuarios
                 </span>
             </button>
-            <button type="button" class="me-2 btnExpand border-0 bg-transparent btn btn-dark" data-bs-toggle="collapse" aria-expanded="true">
+            <button type="button" class="me-2 btnExpand border-0 bg-transparent btn text-white" data-bs-toggle="collapse" aria-expanded="true">
                 <i class="bi bi-chevron-down"></i>
             </button>
         `;
@@ -155,16 +173,16 @@ class Menu {
 
         this.itemFinalTemplate = document.createElement("button");
         this.itemFinalTemplate.type = "button";
-        this.itemFinalTemplate.className = "btn btn-dark w-100 text-start";
+        this.itemFinalTemplate.className = "btn btn-menu w-100 text-start text-white";
         
 
         this.listarMenu();
+
+        this.onnavigate = onNavigate;
     }
 
-    init({
-        "onchange": onchange,
-    }) {
-        this.onchange = onchange;
+    onNavigate(callback){
+        this.onnavigate = callback;
     }
 
     listarMenu() {
@@ -194,11 +212,11 @@ class Menu {
                 viewItem.querySelector(".btnExpand").setAttribute("aria-controls", `${collapseId}`);
                 viewItem.querySelector(".btnNavigate").disabled = !item.permiso;
                 viewItem.querySelector(".btnNavigate").addEventListener("click", () => {
-                    if (this.onchange) {
-                        this.onchange(item);
-                    }
+                    this.onnavigate?.(item);
                 });
-
+                if(item.current_id){
+                    viewItem.classList.replace("btn-menu", "btn-menu-select");
+                }
                 let collapse = this.collapseTemplate.cloneNode(true);
                 collapse.id = collapseId;
                 collapse.addEventListener('show.bs.collapse', (e) => {
@@ -227,10 +245,11 @@ class Menu {
                 viewItem.disabled = !item.permiso;
                 viewItem.textContent = `${item.label}`;
                 viewItem.addEventListener("click", () => {
-                    if (this.onchange) {
-                        this.onchange(item);
-                    }
+                    this.onnavigate?.(item);
                 });
+                if(item.current_id){
+                    viewItem.classList.replace("btn-menu", "btn-menu-select");
+                }                
                 container.appendChild(viewItem);
             }
 
@@ -238,6 +257,8 @@ class Menu {
 
         return container;
     }
+    
+
 }
 
 class selectUserOrigin{

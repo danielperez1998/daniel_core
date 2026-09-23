@@ -4,9 +4,10 @@ namespace App\App_ordenes\Jobs;
 
 use Illuminate\Contracts\Queue\ShouldQueue;
 use Illuminate\Foundation\Queue\Queueable;
-use App\Models\AppOc\Oc;
-use App\Models\AppOc\Notification;
 
+
+use App\App_ordenes\Models\Oc;
+use App\App_ordenes\Models\Notification;
 
 use Kreait\Firebase\Messaging\CloudMessage;
 use Kreait\Laravel\Firebase\Facades\Firebase;

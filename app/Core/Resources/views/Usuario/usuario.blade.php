@@ -315,6 +315,28 @@
             transform: rotate(180deg);
         }
 
+        .btn-menu{
+            background-color: #212529;
+        }
+        .btn-menu:hover{
+            background-color: #2c3136;
+        }
+
+        .btn-menu-select{
+            background-color: #30363b;
+        }
+        .btn-menu-select:hover{
+            background-color: #373d42;
+        }
+
+        .btn-menu:disabled {
+            /* estilos cuando está deshabilitado */
+            opacity: 0.5;
+            border: none;
+            box-shadow: none;
+        }
+
+      
 
     </style>
     <script src="https://code.jquery.com/jquery-4.0.0.min.js"></script>
@@ -367,14 +389,14 @@
                
                     </div>
 
-                    <div class="border-top border-secondary" style="padding: 0px 15px 10px 15px;">
+                    <div class="border-top border-secondary border-opacity-25" style="padding: 0px 15px 10px 15px;">
                         <div class="">
                             <div class="row flex-nowrap" >
                                 <div class="col-auto align-self-center">
                                     <i style="font-size: 25px;" class="bi bi-person-circle"></i>
                                 </div>
                                 <div class="col-auto align-self-center">
-                                    <span id="correo" style="color: grey;">
+                                    <span id="nombreUsuario" class="text-body-secondary">
                                     
                                     </span>
                                 </div>
@@ -386,7 +408,7 @@
                                     <i style="font-size: 25px;" class="bi bi-envelope-at"></i>
                                 </div>
                                 <div class="col-auto align-self-center">
-                                    <span id="correo" style="color: grey;">
+                                    <span id="correoUsuario" class="text-body-secondary">
                                        
                                     </span>
                                 </div>
@@ -928,6 +950,9 @@
     </script>
     <script id="arrOrigin-data" type="application/json">
         @json($arrOrigin)
+    </script>
+    <script id="user-data" type="application/json">
+        @json($usuario)
     </script>
 
     <input type="hidden" id="csrf_token" value="{{ csrf_token() }}">

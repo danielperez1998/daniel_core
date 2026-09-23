@@ -9,7 +9,7 @@ use App\Core\Models\Usuario;
 use App\App_ordenes\Models\Oc;
 
 
-use App\Jobs\SendPendingOrders;
+use App\App_ordenes\Jobs\SendPendingOrders;
 
 class NotifyPendingOrders implements ShouldQueue
 {
@@ -44,7 +44,7 @@ class NotifyPendingOrders implements ShouldQueue
             }
 
             $actions = $modelUsuario->getActions($user->id);
-            if(!$actions->firstWhere('id', 1)){
+            if (!in_array(1, array_column($actions, 'id'))) {// id de la accion
                 continue;
             }
 
