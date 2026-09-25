@@ -1,0 +1,51 @@
+
+
+implementacion
+
+
+navegar hasta el proyecto y ejecuta
+
+//instala paquete de laravel
+//instala paquetes de node
+//compila el js para vite
+
+composer install --no-dev --optimize-autoloader
+npm install
+npm run build
+
+//crea el archivo .env
+
+cp .env.example .env
+php artisan key:generate
+
+//optimiza en cache el codigo de laravel
+php artisan optimize
+
+
+!importante Configurar permisos
+Laravel necesita escribir en:
+storage/
+bootstrap/cache/
+
+
+// comandos para correr los procesos permanentes
+
+php artisan schedule:work
+php artisan queue:work
+
+
+!si haces cambios
+
+!!! no olvides reiniciar las consolas que esten corriendo
+colas
+tareas rutinarias
+
+
+recarga el cache del codigo de laravel, debes reniciar las consolas del proyecto
+php artisan optimize:clear
+
+si agregas librerias o paquetes a laravel
+composer install --no-dev --optimize-autoloader
+
+despues de terminar ejecuta
+php artisan optimize
