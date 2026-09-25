@@ -8,6 +8,8 @@ use Illuminate\Http\Request;
 use App\Core\Models\Usuario;
 use Illuminate\Support\Facades\RateLimiter;
 
+use function Termwind\renderUsing;
+
 class LoginController
 {
 
@@ -26,7 +28,7 @@ class LoginController
     }
 
     public function showLogin(){
-   
+        return "hola";
         if(Auth::check()) {
             $user = Auth::user();
             /** @var \App\Models\DanielCore\Usuario $user */
