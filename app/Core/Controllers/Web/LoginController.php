@@ -28,7 +28,7 @@ class LoginController
     }
 
     public function showLogin(){
-        return "hola";
+  
         if(Auth::check()) {
             $user = Auth::user();
             /** @var \App\Models\DanielCore\Usuario $user */
