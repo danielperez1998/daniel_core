@@ -1,0 +1,2 @@
+cada modulo dentro de app tiene su propia carpeta de resources
+aqui no deberia ir ninguna vista
