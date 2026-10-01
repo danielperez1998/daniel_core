@@ -9,11 +9,13 @@ Route::redirect('/', '/login');
 use App\Core\Controllers\Web\LoginController;
 Route::get('/login', [LoginController::class, 'showLogin'])->name('coreLogin');
 Route::middleware(['auth'])->group(function () {// usuario sin ningun permiso que tenga vista
+    
     Route::get('/home', [LoginController::class, 'home'])->name('home');
     
     Route::get('/Error', function(){
 
     });
+
 });
 
 

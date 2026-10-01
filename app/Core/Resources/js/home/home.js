@@ -3,7 +3,9 @@ import { autoFetch,PantallaCarga,showAlert,crearInpBuscadorHtml, showToast, cons
 const arrSystem = JSON.parse(
     document.getElementById('systems-data').textContent
 );
-
+const userData = JSON.parse(
+    document.getElementById('user-data').textContent
+);
 
 
 inicio();
@@ -11,6 +13,8 @@ inicio();
 async function inicio(){
     try{
         listarSistemas();
+        document.getElementById("nombreUsuario").textContent = userData.nombre;
+        document.getElementById("correoUsuario").textContent = userData.email;        
     }catch(e){
         console.log(e)
     }

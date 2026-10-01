@@ -23,7 +23,8 @@ class LoginController
         $systems = $modelUsuario->getSystems($user->id);
 
         return view('core::Home.home',[
-            'systems' => $systems
+            'systems' => $systems,
+            'usuario' => $user,
         ]);
     }
 

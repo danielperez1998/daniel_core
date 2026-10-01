@@ -338,8 +338,8 @@
                         </div>
 
                         <div class="lh-sm ">
-                            <div class="fw-semibold text-white">Juan Pérez</div>
-                            <small class="text-white-50">juan@ejemplo.com</small>
+                            <div id="nombreUsuario" class="fw-semibold text-white">Juan Pérez</div>
+                            <small id="correoUsuario" class="text-white-50">juan@ejemplo.com</small>
                         </div>
                         
                         <button id="btnLogout" type="button" class="btn btn-outline-danger ms-2">
@@ -528,6 +528,9 @@
     <script id="systems-data" type="application/json">
         @json($systems)
     </script>
+    <script id="user-data" type="application/json">
+        @json($usuario)
+    </script>    
 
     <input type="hidden" id="csrf_token" value="{{ csrf_token() }}">
 
