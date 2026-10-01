@@ -37,7 +37,7 @@ class LoginController
 
         $data = $request->json()->all();
         $modelUsuario = new Usuario();
-        $menuService = new MenuService();
+      
 
         $origin = $modelUsuario->getOrigin($data["origen"]);
 
@@ -68,12 +68,11 @@ class LoginController
                     $id = $accessToken->accessToken->id;
     
                     $actions = $modelUsuario->getActions($user->id);
-                    $menu = $menuService->getMenu($actions);
+                   
     
 
                     $modelUsuario->sanctumSetSessionData($id,[
-                        'actions' => $actions,
-                        'menu' => $menu,                    
+                        'actions' => $actions,                    
                         'user' => $user,                    
                     ]);
     
@@ -82,7 +81,6 @@ class LoginController
                         'token' => $token,
                         'user' => $user,
                         'actions' => $actions,
-                        'menu' => $menu,
                     ], 200);
                 }else{
                     return response()->json([

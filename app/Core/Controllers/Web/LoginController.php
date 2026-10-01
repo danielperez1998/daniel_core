@@ -8,7 +8,6 @@ use Illuminate\Http\Request;
 use App\Core\Models\Usuario;
 use Illuminate\Support\Facades\RateLimiter;
 
-use function Termwind\renderUsing;
 
 class LoginController
 {
