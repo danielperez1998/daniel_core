@@ -84,8 +84,8 @@ class LoginController
                 RateLimiter::clear($key);
 
                 Auth::login($user);
-                $request->session()->regenerate();
-                
+               
+
                 $actions = $modelUsuario->getActions($user->id);
                 
                 session([
@@ -113,8 +113,7 @@ class LoginController
         $data = $request->json()->all();
 
         Auth::logout();
-        $request->session()->invalidate();
-        $request->session()->regenerateToken(); 
+ 
 
         return response()->json([
             'message' => "sesion cerrada",
