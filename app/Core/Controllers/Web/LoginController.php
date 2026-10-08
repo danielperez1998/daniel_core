@@ -99,6 +99,8 @@ class LoginController
                 ],200);
             }
         }
+        
+        RateLimiter::hit($key, 60);
 
         return response()->json([
             'message' => "credenciales incorrectas",
