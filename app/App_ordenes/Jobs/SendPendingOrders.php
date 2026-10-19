@@ -59,47 +59,61 @@ class SendPendingOrders implements ShouldQueue
 
                 $notify = [];
 
-                foreach($user->dispositivos as $disp){
+                foreach ($user->dispositivos as $disp) {
 
-                    if($disp->plataforma == "android"){
+                    if (!in_array($disp->plataforma, ['android', 'ios'])) {
+                        continue;
+                    }
 
-                        try {
-                            $message = CloudMessage::new()
-                                ->withToken($disp->token)
-                                ->withNotification([
-                                    'title' => 'Nueva Orden',
-                                    'body' => $orden['proveedor'] . "\n" .
-                                            $orden['moneda'] . ' ' .
-                                            $this->formatearMonto($orden['monto']),
-                                ]);
+                    try {
+                        $titulo = 'Nueva Orden';
+                        $cuerpo = $orden['proveedor'] . "\n" .
+                                $orden['moneda'] . ' ' .
+                                $this->formatearMonto($orden['monto']);
 
-                            
-                            Firebase::messaging()->send($message);
-                            
-                            $notify["title"] = 'Nueva Orden';
-                            $notify["fk_user"] = $user->id;
-                            $notify["body"] = $orden['proveedor'] . "\n" .
-                                            $orden['moneda'] . ' ' .
-                                            $this->formatearMonto($orden['monto']);
-                            $notify["fecha_utc"] = now()->utc();
-                            
-                            $valAlguna = true;
-                            
-
-                        }catch (\Throwable $e){
-        
-                            $error = $e->getMessage();
-
-                            \Log::warning('No se pudo enviar notificación FCM', [
-                                'error' => $error,
-                                'token' => $disp->token,
+                        $message = CloudMessage::new()
+                            ->withToken($disp->token)
+                            ->withNotification([
+                                'title' => $titulo,
+                                'body'  => $cuerpo,
+                            ])
+                            // Android (opcional, pero recomendable)
+                            ->withAndroidConfig([
+                                'priority' => 'high',
+                            ])
+                            // iOS
+                            ->withApnsConfig([
+                                'headers' => [
+                                    'apns-priority' => '10',
+                                ],
+                                'payload' => [
+                                    'aps' => [
+                                        'sound' => 'default',
+                                    ],
+                                ],
                             ]);
 
-                            if (str_contains($error, 'NotRegistered')) {
-                                $modelNotify->eliminarDispositivo($disp->id);
-                            }                            
-                        }
+                        Firebase::messaging()->send($message);
 
+                        $notify["title"]     = $titulo;
+                        $notify["fk_user"]   = $user->id;
+                        $notify["body"]      = $cuerpo;
+                        $notify["fecha_utc"] = now()->utc();
+
+                        $valAlguna = true;
+
+                    } catch (\Throwable $e) {
+                        $error = $e->getMessage();
+
+                        \Log::warning('No se pudo enviar notificación FCM', [
+                            'error'      => $error,
+                            'plataforma' => $disp->plataforma,
+                            'token'      => $disp->token,
+                        ]);
+
+                        if (str_contains($error, 'NotRegistered') || str_contains($error, 'UNREGISTERED')) {
+                            $modelNotify->eliminarDispositivo($disp->id);
+                        }
                     }
                 }
 

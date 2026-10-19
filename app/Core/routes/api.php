@@ -7,4 +7,5 @@ Route::post('loginAppValidate', [LoginController::class, 'loginAppValidate']); /
 
 Route::middleware(['auth:sanctum'])->group(function () { // inventario app
     Route::post('logoutApp', [LoginController::class, 'logoutApp']); // sin sesion
+    Route::post('tokenRefresh', [LoginController::class, 'tokenRefresh']); // sin sesion
 });

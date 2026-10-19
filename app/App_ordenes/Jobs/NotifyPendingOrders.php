@@ -28,6 +28,9 @@ class NotifyPendingOrders implements ShouldQueue
      */
     public function handle(): void
     {
+        logger()->info("llego1");
+        \Log::info("llego1");
+
         $modelUsuario = new Usuario();
         $modelOc = new Oc();
 

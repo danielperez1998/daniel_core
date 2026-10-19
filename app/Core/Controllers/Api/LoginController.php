@@ -12,6 +12,28 @@ use App\Core\Models\Usuario;
 class LoginController
 {
 
+
+    public function tokenRefresh(Request $request)
+    {
+        $user = $request->user();
+        $tokenActual = $user->currentAccessToken();
+
+        $accessToken = $user->createToken(
+            'mobile-app',
+            ['*'],
+            now()->addDays(14)
+        );
+
+        // El token anterior deja de servir
+        $tokenActual->delete();
+
+        return response()->json([
+            'message' => 'token renovado',
+            'token' => $accessToken->plainTextToken,
+            'expires_at' => $accessToken->accessToken->expires_at->utc()->toIso8601ZuluString(),
+        ], 200);
+    }
+
     public function loginAppValidate(Request $request){
 
         $ip = $request->ip();
@@ -62,7 +84,12 @@ class LoginController
                 $registroResult = $modelUsuario->registrarTokenDispositivo($user->id,$data["tokenDispositivo"],$data["plataforma"]);
                 
                 if($registroResult["val"]){
-                    $accessToken = $user->createToken('mobile-app');
+
+                    $accessToken = $user->createToken(
+                        'mobile-app',
+                        ['*'],
+                        now()->addDays(14)
+                    );
     
                     $token = $accessToken->plainTextToken;
                     $id = $accessToken->accessToken->id;
@@ -81,6 +108,7 @@ class LoginController
                         'token' => $token,
                         'user' => $user,
                         'actions' => $actions,
+                        'expires_at' => $accessToken->accessToken->expires_at->utc()->toIso8601ZuluString(),
                     ], 200);
                 }else{
                     return response()->json([
