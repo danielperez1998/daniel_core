@@ -279,7 +279,7 @@
         </div>
         <div class="ColumaFoto" >
             <div class="divFoto d-flex justify-content-end">
-                <img src="/DanielCore/Login/aaaaaa.jpg" alt="Mi Imagen">            
+                <img src="/images/champagne.png" alt="Mi Imagen">            
             </div>
         </div>
     </div>
