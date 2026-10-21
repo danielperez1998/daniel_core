@@ -11,7 +11,29 @@ use App\Core\Models\Usuario;
 
 class LoginController
 {
+    public function registrarTokenFmc(Request $request){
+        
+        $request->validate([
+            'tokenDispositivo' => ['required', 'string'],
+            'plataforma' => ['required', 'string'],
+        ]);
+        $data = $request->json()->all();
+        $modelUsuario = new Usuario();
 
+        $user = Auth::user();
+        $registroResult = $modelUsuario->registrarTokenDispositivo($user->id,$data["tokenDispositivo"],$data["plataforma"]);
+
+        if($registroResult["val"]){
+            return response()->json([
+                'message' => 'tokenFmc registrado',
+            ], 200);
+        }else{
+            return response()->json([
+                'message' => $registroResult["message"],
+            ], 409);            
+        }
+
+    }
 
     public function tokenRefresh(Request $request)
     {
@@ -53,7 +75,6 @@ class LoginController
             'login' => ['required', 'string'],
             'origen' => ['required', 'integer'],
             'pass' => ['required', 'string'],
-            'tokenDispositivo' => ['required', 'string'],
             'plataforma' => ['required', 'string'],
         ]);
 
@@ -81,44 +102,34 @@ class LoginController
             if($user?->activo){
                 RateLimiter::clear($key);
 
-                $registroResult = $modelUsuario->registrarTokenDispositivo($user->id,$data["tokenDispositivo"],$data["plataforma"]);
+
+                $accessToken = $user->createToken(
+                    'mobile-app',
+                    ['*'],
+                    now()->addDays(14)
+                );
+
+                $token = $accessToken->plainTextToken;
+                $id = $accessToken->accessToken->id;
+
+                $actions = $modelUsuario->getActions($user->id);
                 
-                if($registroResult["val"]){
 
-                    $accessToken = $user->createToken(
-                        'mobile-app',
-                        ['*'],
-                        now()->addDays(14)
-                    );
-    
-                    $token = $accessToken->plainTextToken;
-                    $id = $accessToken->accessToken->id;
-    
-                    $actions = $modelUsuario->getActions($user->id);
-                   
-    
 
-                    $modelUsuario->sanctumSetSessionData($id,[
-                        'actions' => $actions,                    
-                        'user' => $user,                    
-                    ]);
-    
-                    return response()->json([
-                        'message' => 'login exitoso',
-                        'token' => $token,
-                        'user' => $user,
-                        'actions' => $actions,
-                        'expires_at' => $accessToken->accessToken->expires_at->utc()->toIso8601ZuluString(),
-                    ], 200);
-                }else{
-                    return response()->json([
-                        'message' => $registroResult["message"],
-                    ],422);
-                }
+                $modelUsuario->sanctumSetSessionData($id,[
+                    'actions' => $actions,                    
+                    'user' => $user,                    
+                ]);
 
+                return response()->json([
+                    'message' => 'login exitoso',
+                    'token' => $token,
+                    'user' => $user,
+                    'actions' => $actions,
+                    'expires_at' => $accessToken->accessToken->expires_at->utc()->toIso8601ZuluString(),
+                ], 200);
 
             }
-
 
         }
 
