@@ -37,3 +37,7 @@ Route::get('/test-notification', function () {
         'message' => 'Notificación enviada'
     ]);
 });
+
+Route::get('/contacto', function () {
+    return view('app_ordenes::Contacto.contacto', []);
+});
