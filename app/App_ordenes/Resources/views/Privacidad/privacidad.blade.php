@@ -3,7 +3,7 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>Política de privacidad – App Aprobación OC</title>
+  <title>Política de privacidad – App Aprobaciones GV</title>
   <meta name="robots" content="index,follow">
   <link id="favIcon" rel="icon" type="image/png" href="{{ asset('images/iconoValdivieso.png') }}">
 
@@ -63,7 +63,7 @@
   <header class="masthead">
     <div class="container" style="max-width:46rem;">
       <h1>Política de privacidad</h1>
-      <p>App Aprobación OC · Grupo Valdivieso</p>
+      <p>App Aprobaciones GV · Grupo Valdivieso</p>
       <p class="small mt-2">Última actualización: 23 de octubre de 2026</p>
     </div>
   </header>
@@ -72,7 +72,7 @@
 
     <h2>1. Quiénes somos y para qué sirve la app</h2>
     <p>
-      App Aprobación OC es una aplicación interna de Grupo Valdivieso, holding de empresas (en adelante, “la Empresa”),
+      App Aprobaciones GV es una aplicación interna de Grupo Valdivieso, holding de empresas (en adelante, “la Empresa”),
       que permite a los colaboradores autorizados del grupo aprobar o rechazar órdenes de compra del sistema ERP
       de la Empresa desde su teléfono móvil.
     </p>
