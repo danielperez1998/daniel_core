@@ -41,3 +41,6 @@ Route::get('/test-notification', function () {
 Route::get('/contacto', function () {
     return view('app_ordenes::Contacto.contacto', []);
 });
+Route::get('/privacidad', function () {
+    return view('app_ordenes::Privacidad.privacidad', []);
+});
