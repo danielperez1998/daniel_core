@@ -22,6 +22,8 @@ return [
         
         'personal_access_tokens' => 'personal_access_tokens',
         'dispositivos' => 'dispositivos',
+        //logs de acciones de usuarios, compartida por todos los sistemas
+        'logs' => 'logs',
     ],
 
 ];

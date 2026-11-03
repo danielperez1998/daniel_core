@@ -5,6 +5,7 @@ namespace App\App_ordenes\Models;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Collection;
+use App\Core\Models\Logs;
 use PDO;
 
 class Oc extends Model
@@ -40,27 +41,31 @@ class Oc extends Model
             ->toArray();
     }
 
-    public function rechazarOcs($arrOc, $fk_uss){
+    // $fk_uss es el fk_externo (usuario ERP), $fk_user es el id de user_system_core (para el log)
+    public function rechazarOcs($arrOc, $fk_uss, $fk_user){
 
         $conn = DB::connection("sqlsrvErp");
-        
+        $modelLogs = new Logs;
+
         $dataReturn = [
             "val" => false,
             "arrOc" => [],
         ];
 
         foreach ($arrOc as &$oc) {
-            
+
+            $params = [$fk_uss, $oc["id"],$oc["motivo"]];
+
             try {
-                
-                
+
+
                 $resultado = $this->executeProcedure(
-                    $conn, 
-                    'adquisiciones..pr_upd_rechazo_orden_compra', 
-                    [$fk_uss, $oc["id"],$oc["motivo"]] 
+                    $conn,
+                    'adquisiciones..pr_upd_rechazo_orden_compra',
+                    $params
                 );
-                
-                
+
+
                 $oc["rechazado"] = true;
 
             } catch (\Throwable $e) {
@@ -69,9 +74,17 @@ class Oc extends Model
 
             if ($oc["rechazado"]) {
                 $oc["message"] = "Orden de compra rechazada correctamente";
+                $accion = "Rechazó OC {$oc["id"]}";
             } else {
                 $oc["message"] = "No fue posible rechazar la orden";
+                $accion = "Intentó rechazar OC {$oc["id"]} (falló)";
             }
+
+            $modelLogs->registrar(
+                $fk_user,
+                $accion,
+                $modelLogs->interpolar('EXEC adquisiciones..pr_upd_rechazo_orden_compra ?, ?, ?', $params)
+            );
         }
 
 
@@ -83,10 +96,12 @@ class Oc extends Model
         return $dataReturn;
     }
 
-    public function aprobarOcs($arrOc, $fk_uss){
+    // $fk_uss es el fk_externo (usuario ERP), $fk_user es el id de user_system_core (para el log)
+    public function aprobarOcs($arrOc, $fk_uss, $fk_user){
 
 
         $conn = DB::connection("sqlsrvErp");
+        $modelLogs = new Logs;
 
         $dataReturn = [
             "val" => false,
@@ -95,12 +110,13 @@ class Oc extends Model
 
         foreach ($arrOc as &$oc) {
 
-            
+            $params = [5, $fk_uss, $oc["id"]];
+
             $resultado = $this->executeProcedure(
-                $conn, 
-                'adquisiciones..pr_upd_orden_compra', 
-                [5, $fk_uss, $oc["id"]] 
-            ); 
+                $conn,
+                'adquisiciones..pr_upd_orden_compra',
+                $params
+            );
             
             /*
             $resultado = collect([
@@ -118,12 +134,21 @@ class Oc extends Model
                 if ($ocResult->aprobado == 1) {
                     $oc["aprobado"] = true;
                     $oc["message"] = "Orden de compra aprobada correctamente";
+                    $accion = "Aprobó OC {$oc["id"]}";
                 } else {
                     $oc["message"] = "La orden de compra no pudo ser aprobada";
+                    $accion = "Intentó aprobar OC {$oc["id"]} (no aprobada)";
                 }
             } else {
                 $oc["message"] = "Orden de compra no encontrada";
+                $accion = "Intentó aprobar OC {$oc["id"]} (no encontrada)";
             }
+
+            $modelLogs->registrar(
+                $fk_user,
+                $accion,
+                $modelLogs->interpolar('EXEC adquisiciones..pr_upd_orden_compra ?, ?, ?', $params)
+            );
         }
 
 

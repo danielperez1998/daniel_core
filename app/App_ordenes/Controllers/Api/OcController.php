@@ -22,7 +22,7 @@ class OcController
         $data = $request->json()->all();
         $modelOc = new Oc;
         if($user->fk_origin == 2){
-            $result =  $modelOc->rechazarOcs($data["arrOc"],$user->fk_externo);
+            $result =  $modelOc->rechazarOcs($data["arrOc"],$user->fk_externo,$user->id);
 
             if($result["val"]){
 
@@ -50,7 +50,7 @@ class OcController
         $data = $request->json()->all();
         $modelOc = new Oc;
         if($user->fk_origin == 2){
-            $result =  $modelOc->aprobarOcs($data["arrOc"],$user->fk_externo);
+            $result =  $modelOc->aprobarOcs($data["arrOc"],$user->fk_externo,$user->id);
 
             if($result["val"]){
 
