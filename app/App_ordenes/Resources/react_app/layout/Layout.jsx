@@ -66,7 +66,7 @@ export default function Layout() {
                                         <i style={{ fontSize: 25 }} className="bi bi-person-circle"></i>
                                     </div>
                                     <div className="col-auto align-self-center">
-                                        <span className="text-body-secondary">{usuario?.nombre}</span>
+                                        <span className="text-white">{usuario?.nombre}</span>
                                     </div>
                                 </div>
                                 <div className="row flex-nowrap">
@@ -74,7 +74,7 @@ export default function Layout() {
                                         <i style={{ fontSize: 25 }} className="bi bi-envelope-at"></i>
                                     </div>
                                     <div className="col-auto align-self-center">
-                                        <span className="text-body-secondary">{usuario?.email}</span>
+                                        <span className="text-white">{usuario?.email}</span>
                                     </div>
                                 </div>
                                 <div className="form-check form-switch" style={{ marginTop: 10 }}>
