@@ -30,6 +30,16 @@ Route::middleware(['auth'])->group(function (){
 });
 
 
+use App\App_ordenes\Controllers\Web\OcController;
+Route::middleware(['auth', 'Action:3'])->group(function () { // ordenes de compra web
+    Route::get('/ordenes/{any?}', [OcController::class, 'viewOrdenes'])->where('any', '.*')->name('appOcOrdenes');
+    Route::post('/json/getOc', [OcController::class, 'getOc']);
+    Route::post('/json/getDetalleOc', [OcController::class, 'getDetalleOc']);
+    Route::post('/json/aprobarOcs', [OcController::class, 'aprobarOcs']);
+    Route::post('/json/rechazarOc', [OcController::class, 'rechazarOcs']);
+});
+
+
 Route::get('/test-notification', function () {
     NotifyPendingOrders::dispatch();
     return response()->json([

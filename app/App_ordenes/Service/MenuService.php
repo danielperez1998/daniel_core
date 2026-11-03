@@ -7,8 +7,18 @@ class MenuService
 {
     // puedes meter tantos submenus como se te de la gana
     // la vista se encarga
-    
-    private array $menuWeb = [];
+
+    private array $menuWeb = [
+        [
+            'action_id' => 3,
+            'label' => 'Ordenes',
+            'route' => '/ordenes',
+            'permiso' => false,
+            'current_id' => false,
+            'child' => [
+            ]
+        ],
+    ];
 
     private $menuApi = [];
 
@@ -16,9 +26,14 @@ class MenuService
 
     private $firstApiRoute = null;
 
+    private ?int $currentActionId = null;
+
     public function __construct(
-        private array $permisos
+        private array $permisos,
+        ?int $currentActionId = null,
     ) {
+
+        $this->currentActionId = $currentActionId;
 
         $permisosIds = array_column($permisos, 'id');
 
@@ -33,7 +48,7 @@ class MenuService
     }
     public function getfirstApiRoute(){
         return $this->firstApiRoute;
-    }    
+    }
 
     public function getMenuApi(): array
     {
@@ -54,6 +69,10 @@ class MenuService
                 true
             );
 
+            if($item['action_id'] == $this->currentActionId){
+                $item['current_id'] = true;
+            }
+
             if($firstRoute == null){
                 if($item['permiso']){
                     $firstRoute = [
@@ -61,6 +80,7 @@ class MenuService
                         'label' => $item['label'],
                         'route' => $item['route'],
                         'permiso' => $item['permiso'],
+                        'current_id' => $item['current_id'],
                     ];
                 }
             }
