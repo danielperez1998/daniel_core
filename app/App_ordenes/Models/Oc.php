@@ -42,9 +42,9 @@ class Oc extends Model
     }
 
     // $fk_uss es el fk_externo (usuario ERP), $fk_user es el id de user_system_core (para el log)
-    public function rechazarOcs($arrOc, $fk_uss, $fk_user){
+    public function rechazarOcs($arrOc, $fk_uss, $fk_user, $devMode){
 
-        $conn = DB::connection("sqlsrvErp");
+        $conn = DB::connection($devMode ? "sqlsrvErpDev" : "sqlsrvErp");
         $modelLogs = new Logs;
 
         $dataReturn = [
@@ -97,10 +97,10 @@ class Oc extends Model
     }
 
     // $fk_uss es el fk_externo (usuario ERP), $fk_user es el id de user_system_core (para el log)
-    public function aprobarOcs($arrOc, $fk_uss, $fk_user){
+    public function aprobarOcs($arrOc, $fk_uss, $fk_user, $devMode){
 
 
-        $conn = DB::connection("sqlsrvErp");
+        $conn = DB::connection($devMode ? "sqlsrvErpDev" : "sqlsrvErp");
         $modelLogs = new Logs;
 
         $dataReturn = [
@@ -160,7 +160,7 @@ class Oc extends Model
         return $dataReturn;
     }
 
-    public function getDetalleOc($idOc,$fk_uss){
+    public function getDetalleOc($idOc,$fk_uss,$devMode){
         $dataReturn = [
             "val" => false,
             "message" => "",
@@ -168,7 +168,7 @@ class Oc extends Model
             "detalle" => [],
         ];
 
-        $conn = DB::connection("sqlsrvErp");
+        $conn = DB::connection($devMode ? "sqlsrvErpDev" : "sqlsrvErp");
 
         $result1 = $this->executeProcedure(
             $conn,
@@ -219,9 +219,9 @@ class Oc extends Model
         return $dataReturn;
     }
 
-    public function getOc($fk_uss){
+    public function getOc($fk_uss,$devMode){
 
-        $conn = DB::connection("sqlsrvErp");
+        $conn = DB::connection($devMode ? "sqlsrvErpDev" : "sqlsrvErp");
         
         
         $result = $this->executeProcedure(

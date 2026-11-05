@@ -75,7 +75,7 @@ class LoginController
                 // lo importante es retornar el usuario eloquent local 
                 if($origin->id == 2){
                     // origen Maestros
-                    $user = $modelUsuario->MaestrosLoginValidate($data,$origin);
+                    $user = $modelUsuario->MaestrosLoginValidate($data,$origin,false);
                 }
             }
 

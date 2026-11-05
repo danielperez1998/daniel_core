@@ -407,10 +407,11 @@ class Usuario extends Authenticatable
             ->update(["session_data" => json_encode($data)]);
     }
 
-    public function MaestrosLoginValidate($data,$origin){
+    // $devMode = true usa la BD de desarrollo (app/api), false usa produccion (web)
+    public function MaestrosLoginValidate($data,$origin,$devMode){
         //logica de validacion con el usuario externo
         // se puede auto agregar aqui si hace falta
-        $conn = DB::connection("sqlsrvMaestros");
+        $conn = DB::connection($devMode ? "sqlsrvMaestrosDev" : "sqlsrvMaestros");
 
         $userExterno = $conn->table('usuario')
             ->join("centro_costo","centro_costo.idcentrocosto","usuario.idcentrocosto")

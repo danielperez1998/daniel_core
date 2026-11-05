@@ -22,7 +22,7 @@ class OcController
         $data = $request->json()->all();
         $modelOc = new Oc;
         if($user->fk_origin == 2){
-            $result =  $modelOc->rechazarOcs($data["arrOc"],$user->fk_externo,$user->id);
+            $result =  $modelOc->rechazarOcs($data["arrOc"],$user->fk_externo,$user->id,true);
 
             if($result["val"]){
 
@@ -50,7 +50,7 @@ class OcController
         $data = $request->json()->all();
         $modelOc = new Oc;
         if($user->fk_origin == 2){
-            $result =  $modelOc->aprobarOcs($data["arrOc"],$user->fk_externo,$user->id);
+            $result =  $modelOc->aprobarOcs($data["arrOc"],$user->fk_externo,$user->id,true);
 
             if($result["val"]){
 
@@ -79,7 +79,7 @@ class OcController
 
         if($user->fk_origin == 2){
 
-            $result =  $modelOc->getDetalleOc($data["idOc"],$user->fk_externo);
+            $result =  $modelOc->getDetalleOc($data["idOc"],$user->fk_externo,true);
             if($result["val"]){
                 
                 return response()->json([
@@ -104,7 +104,7 @@ class OcController
         $modelOc = new Oc;
 
         if($user->fk_origin == 2){
-            $ordenes =  $modelOc->getOc($user->fk_externo);
+            $ordenes =  $modelOc->getOc($user->fk_externo,true);
             
             return response()->json($ordenes, 200);    
         }else{

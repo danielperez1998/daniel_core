@@ -35,8 +35,7 @@ class LoginController
 
     }
 
-    public function tokenRefresh(Request $request)
-    {
+    public function tokenRefresh(Request $request){
         $user = $request->user();
         $tokenActual = $user->currentAccessToken();
 
@@ -95,7 +94,7 @@ class LoginController
                 // lo importante es retornar el usuario eloquent local 
                 if($origin->id == 2){
                     // origen Maestros
-                    $user = $modelUsuario->MaestrosLoginValidate($data,$origin);
+                    $user = $modelUsuario->MaestrosLoginValidate($data,$origin,true);
                 }
             }
 
