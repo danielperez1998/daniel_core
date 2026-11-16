@@ -53,25 +53,39 @@ class Oc extends Model
         ];
 
         foreach ($arrOc as &$oc) {
-
             $params = [$fk_uss, $oc["id"],$oc["motivo"]];
-
             try {
-
-
-                $resultado = $this->executeProcedure(
+                $this->executeProcedure(
                     $conn,
                     'adquisiciones..pr_upd_rechazo_orden_compra',
                     $params
                 );
-
-
-                $oc["rechazado"] = true;
-
             } catch (\Throwable $e) {
-                $oc["rechazado"] = false;
-            }
 
+            }
+        }
+        unset($oc);
+
+        //revision si aun existen las ocs
+        $idsPendientes = null;
+        try {
+            $ocListResult = $this->executeProcedure(
+                $conn,
+                'adquisiciones..pr_sel_solicitud',
+                [
+                    62, $fk_uss, 0, 0, 0, 0, 0, 1
+                ]
+            );
+            $idsPendientes = $ocListResult->pluck('idordencompra')->all();
+        } catch (\Throwable $e) {
+
+        }
+
+        foreach ($arrOc as &$oc) {
+            $oc["rechazado"] = true; // siempre es true porque el procedimiento lanza excepciones, a menos que la validacion funcione
+            if ($idsPendientes !== null) {
+                $oc["rechazado"] = !in_array($oc["id"], $idsPendientes);
+            }
             if ($oc["rechazado"]) {
                 $oc["message"] = "Orden de compra rechazada correctamente";
                 $accion = "Rechazó OC {$oc["id"]}";
@@ -83,12 +97,12 @@ class Oc extends Model
             $modelLogs->registrar(
                 $fk_user,
                 $accion,
-                $modelLogs->interpolar('EXEC adquisiciones..pr_upd_rechazo_orden_compra ?, ?, ?', $params)
+                $modelLogs->interpolar('EXEC adquisiciones..pr_upd_rechazo_orden_compra ?, ?, ?', [$fk_uss, $oc["id"], $oc["motivo"]])
             );
         }
-
-
+        
         unset($oc);
+
 
         $dataReturn["val"] = true;
         $dataReturn["arrOc"] = $arrOc;
@@ -99,7 +113,6 @@ class Oc extends Model
     // $fk_uss es el fk_externo (usuario ERP), $fk_user es el id de user_system_core (para el log)
     public function aprobarOcs($arrOc, $fk_uss, $fk_user, $devMode){
 
-
         $conn = DB::connection($devMode ? "sqlsrvErpDev" : "sqlsrvErp");
         $modelLogs = new Logs;
 
@@ -109,49 +122,53 @@ class Oc extends Model
         ];
 
         foreach ($arrOc as &$oc) {
-
             $params = [5, $fk_uss, $oc["id"]];
+            try {
+                $this->executeProcedure(
+                    $conn,
+                    'adquisiciones..pr_upd_orden_compra',
+                    $params
+                );
+            } catch (\Throwable $e) {
 
-            $resultado = $this->executeProcedure(
+            }
+        }
+        unset($oc);
+
+        //revision si aun existen las ocs
+        $idsPendientes = null;
+        try {
+            $ocListResult = $this->executeProcedure(
                 $conn,
-                'adquisiciones..pr_upd_orden_compra',
-                $params
+                'adquisiciones..pr_sel_solicitud',
+                [
+                    62, $fk_uss, 0, 0, 0, 0, 0, 1
+                ]
             );
-            
-            /*
-            $resultado = collect([
-                (object) [
-                    'idordencompra' => $oc["id"],
-                    'aprobado' => true,
-                    'tipocompra' => 0,
-                ],
-            ]);
-            */
+            $idsPendientes = $ocListResult->pluck('idordencompra')->all();
+        } catch (\Throwable $e) {
 
-            $oc["aprobado"] = false;
-            if ($resultado->isNotEmpty()) {
-                $ocResult = $resultado->first();
-                if ($ocResult->aprobado == 1) {
-                    $oc["aprobado"] = true;
-                    $oc["message"] = "Orden de compra aprobada correctamente";
-                    $accion = "Aprobó OC {$oc["id"]}";
-                } else {
-                    $oc["message"] = "La orden de compra no pudo ser aprobada";
-                    $accion = "Intentó aprobar OC {$oc["id"]} (no aprobada)";
-                }
+        }
+
+        foreach ($arrOc as &$oc) {
+            $oc["aprobado"] = true; // siempre es true porque el procedimiento lanza excepciones, a menos que la validacion funcione
+            if ($idsPendientes !== null) {
+                $oc["aprobado"] = !in_array($oc["id"], $idsPendientes);
+            }
+            if ($oc["aprobado"]) {
+                $oc["message"] = "Orden de compra aprobada correctamente";
+                $accion = "Aprobó OC {$oc["id"]}";
             } else {
-                $oc["message"] = "Orden de compra no encontrada";
-                $accion = "Intentó aprobar OC {$oc["id"]} (no encontrada)";
+                $oc["message"] = "La orden de compra no pudo ser aprobada";
+                $accion = "Intentó aprobar OC {$oc["id"]} (falló)";
             }
 
             $modelLogs->registrar(
                 $fk_user,
                 $accion,
-                $modelLogs->interpolar('EXEC adquisiciones..pr_upd_orden_compra ?, ?, ?', $params)
+                $modelLogs->interpolar('EXEC adquisiciones..pr_upd_orden_compra ?, ?, ?', [5, $fk_uss, $oc["id"]])
             );
         }
-
-
         unset($oc);
 
         $dataReturn["val"] = true;
