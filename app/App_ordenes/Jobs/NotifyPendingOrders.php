@@ -51,7 +51,7 @@ class NotifyPendingOrders implements ShouldQueue
                 continue;
             }
 
-            $ocs = $modelOc->getOc($user->fk_externo,true);
+            $ocs = $modelOc->getOc($user->fk_externo,false);
 
             $ordenesNotify = [];
             foreach($ocs as $oc){
