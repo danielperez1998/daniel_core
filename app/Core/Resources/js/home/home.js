@@ -54,6 +54,10 @@ async function inicio(){
         viewIcon.innerHTML = `<i class="bi bi-file-earmark-text fs-3"></i>`;
         viewTitle.innerHTML = `Ordenes de compra`;
         viewText.innerHTML = `Gestiona aprobaciones y rechazos de las ordenes de compra`;
+    }else if(system.id == 3){
+        viewIcon.innerHTML = `<i class="bi bi-receipt fs-3"></i>`;
+        viewTitle.innerHTML = `Rendición de gastos`;
+        viewText.innerHTML = `Gestiona la rendición de gastos`;
     }
 
  }
@@ -70,7 +74,13 @@ async function inicio(){
         
         view.addEventListener("click",(e)=>{
             navigate("/app-oc");
-        });          
+        });
+
+    }else if(system.id == 3){
+
+        view.addEventListener("click",(e)=>{
+            navigate("/app-gastos");
+        });
 
     }else{
         view.addEventListener("click",(e)=>{

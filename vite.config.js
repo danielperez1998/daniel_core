@@ -9,10 +9,12 @@ export default defineConfig({
             input: [
                 'app/Core/Resources/js/app.js',
                 'app/App_ordenes/Resources/react_app/main.jsx',
+                'app/App_gastos/Resources/js/app.js',
             ],
             refresh: [
                 'app/Core/Resources/views/**/*.blade.php',
                 'app/App_ordenes/Resources/views/**/*.blade.php',
+                'app/App_gastos/Resources/views/**/*.blade.php',
             ],
         }),
         react(),
@@ -20,7 +22,12 @@ export default defineConfig({
     ],
     server: {
         watch: {
-            ignored: ['**/storage/framework/views/**'],
+            ignored: [
+                '**/vendor/**',
+                '**/storage/**',
+                '**/public/**',
+                '**/bootstrap/cache/**',
+            ],
         },
     },
 });

@@ -51,7 +51,6 @@ class OcController
         $modelOc = new Oc;
         if($user->fk_origin == 2){
             $result =  $modelOc->aprobarOcs($data["arrOc"],$user->fk_externo,$user->id,false);
-
             if($result["val"]){
 
                 return response()->json([
@@ -78,7 +77,6 @@ class OcController
         $modelOc = new Oc;
 
         if($user->fk_origin == 2){
-
             $result =  $modelOc->getDetalleOc($data["idOc"],$user->fk_externo,false);
             if($result["val"]){
                 

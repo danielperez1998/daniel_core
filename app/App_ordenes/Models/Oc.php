@@ -21,8 +21,7 @@ class Oc extends Model
             ->insert($arrSave);
     }
 
-    public function getOrdersNotNotified($orders, $fk_user)
-    {
+    public function getOrdersNotNotified($orders, $fk_user){
         $idsOc = collect($orders)
             ->pluck('id')
             ->toArray();
@@ -77,7 +76,7 @@ class Oc extends Model
                 ]
             );
             $idsPendientes = $ocListResult->pluck('idordencompra')->all();
-        } catch (\Throwable $e) {
+        } catch (\Throwable $e){
 
         }
 
