@@ -42,6 +42,7 @@ async function inicio(){
  }
 
  function renderSystem(view,system){
+
     var viewIcon = view.querySelector(".viewIcon");
     var viewTitle = view.querySelector(".viewTitle");
     var viewText = view.querySelector(".viewText");

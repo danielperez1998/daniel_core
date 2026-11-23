@@ -259,6 +259,7 @@ class Usuario extends Authenticatable
         ];    
 
         $connPg = DB::connection("pgsql");
+        Log::info("edicion de usuario!!!");
 
         try{
             $connPg->transaction(function () use ($connPg,$data){

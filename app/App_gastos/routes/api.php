@@ -5,4 +5,18 @@ use Illuminate\Support\Facades\Route;
 use App\App_gastos\Controllers\Api\GastoController;
 Route::middleware(['auth:sanctum', 'Action:4'])->group(function () { // rendicion de gastos app
     Route::post('getGastos', [GastoController::class, 'getGastos']);
+    Route::post('crearGastoMonto', [GastoController::class, 'crearGastoMonto']);
+    Route::post('crearGastoDistancia', [GastoController::class, 'crearGastoDistancia']);
+});
+
+use App\App_gastos\Controllers\Api\CatalogoController;
+Route::middleware(['auth:sanctum', 'Action:4'])->group(function () { // rendicion de gastos app
+    Route::post('getCatalogo', [CatalogoController::class, 'getCatalogo']);
+});
+
+use App\App_gastos\Controllers\Api\RendicionController;
+Route::middleware(['auth:sanctum', 'Action:4'])->group(function () { // rendicion de gastos app
+    Route::post('getRendiciones', [RendicionController::class, 'getRendiciones']);
+    Route::post('crearRendicion', [RendicionController::class, 'crearRendicion']);
+    Route::post('quitarGastoRendicion', [RendicionController::class, 'quitarGastoRendicion']);
 });

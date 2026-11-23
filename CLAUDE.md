@@ -1,7 +1,7 @@
 # CLAUDE.md
 
 ## Forma de trabajo
-- Antes de cambiar algo, presenta un plan detallado: archivos afectados, qué cambia en cada uno y por qué.
+- Antes de cambiar algo, presenta un plan detallado
 - No modifiques ningún archivo sin autorización explícita del usuario.
 
 ## Propósito

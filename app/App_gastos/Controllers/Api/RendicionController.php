@@ -1,0 +1,115 @@
+<?php
+
+namespace App\App_gastos\Controllers\Api;
+
+use Illuminate\Http\Request;
+use App\App_gastos\Models\Rendicion;
+
+use Illuminate\Support\Facades\Auth;
+use Illuminate\Support\Facades\Validator;
+
+class RendicionController
+{
+    const MAX_GASTOS_POR_RENDICION = 500;
+
+    public function getRendiciones(Request $request){
+
+        $user = Auth::user();
+        /** @var \App\Core\Models\Usuario $user */
+
+        $modelRendicion = new Rendicion;
+        $result = $modelRendicion->getRendiciones($user->id);
+
+        if($result["val"]){
+            return response()->json([
+                "activas" => $result["activas"],
+                "pagadas" => $result["pagadas"],
+            ], 200);
+        }else{
+            return response()->json($result["message"], 409);
+        }
+    }
+
+    public function crearRendicion(Request $request){
+
+        $user = Auth::user();
+        /** @var \App\Core\Models\Usuario $user */
+
+        $validator = Validator::make($request->all(), [
+            'fk_rendidor' => 'required|integer',
+            'gastos'      => 'required|array|min:1|max:'.self::MAX_GASTOS_POR_RENDICION,
+            'gastos.*'    => 'required|integer|distinct',
+        ], [
+            'fk_rendidor.required' => 'Debe indicar la política',
+            'fk_rendidor.integer'  => 'La política seleccionada no es válida',
+            'gastos.required'      => 'Debe seleccionar al menos un gasto',
+            'gastos.array'         => 'Los gastos seleccionados no son válidos',
+            'gastos.min'           => 'Debe seleccionar al menos un gasto',
+            'gastos.max'           => 'No puede seleccionar más de '.self::MAX_GASTOS_POR_RENDICION.' gastos',
+            'gastos.*.required'    => 'Los gastos seleccionados no son válidos',
+            'gastos.*.integer'     => 'Los gastos seleccionados no son válidos',
+            'gastos.*.distinct'    => 'Hay gastos repetidos en la selección',
+        ]);
+
+        if($validator->fails()){
+            return response()->json([
+                "success" => false,
+                "message" => $validator->errors()->first(),
+            ], 422);
+        }
+
+        $modelRendicion = new Rendicion;
+        $result = $modelRendicion->crearRendicion($user->id, $validator->validated());
+
+        if($result["val"]){
+            return response()->json([
+                "success" => true,
+                "rendicion" => $result["rendicion"],
+            ], 200);
+        }else{
+            return response()->json([
+                "success" => false,
+                "message" => $result["message"],
+            ], $result["status"]);
+        }
+    }
+
+    public function quitarGastoRendicion(Request $request){
+
+        $user = Auth::user();
+        /** @var \App\Core\Models\Usuario $user */
+
+        $validator = Validator::make($request->all(), [
+            'id_rendicion' => 'required|integer',
+            'id_gasto'     => 'required|integer',
+        ], [
+            'id_rendicion.required' => 'Debe indicar la rendición',
+            'id_rendicion.integer'  => 'La rendición indicada no es válida',
+            'id_gasto.required'     => 'Debe indicar el gasto',
+            'id_gasto.integer'      => 'El gasto indicado no es válido',
+        ]);
+
+        if($validator->fails()){
+            return response()->json([
+                "success" => false,
+                "message" => $validator->errors()->first(),
+            ], 422);
+        }
+
+        $modelRendicion = new Rendicion;
+        $result = $modelRendicion->quitarGastoRendicion($user->id, $validator->validated());
+
+        if($result["val"]){
+            return response()->json([
+                "success" => true,
+                "rendicion" => $result["rendicion"],
+            ], 200);
+        }else{
+            return response()->json([
+                "success" => false,
+                "message" => $result["message"],
+            ], $result["status"]);
+        }
+    }
+
+}
