@@ -112,4 +112,117 @@ class RendicionController
         }
     }
 
+    public function agregarGastosRendicion(Request $request){
+
+        $user = Auth::user();
+        /** @var \App\Core\Models\Usuario $user */
+
+        $validator = Validator::make($request->all(), [
+            'id_rendicion' => 'required|integer',
+            'gastos'       => 'required|array|min:1',
+            'gastos.*'     => 'required|integer|distinct',
+        ], [
+            'id_rendicion.required' => 'Debe indicar la rendición',
+            'id_rendicion.integer'  => 'La rendición indicada no es válida',
+            'gastos.required'       => 'Debe seleccionar al menos un gasto',
+            'gastos.array'          => 'Los gastos seleccionados no son válidos',
+            'gastos.min'            => 'Debe seleccionar al menos un gasto',
+            'gastos.*.required'     => 'Los gastos seleccionados no son válidos',
+            'gastos.*.integer'      => 'Los gastos seleccionados no son válidos',
+            'gastos.*.distinct'     => 'Hay gastos repetidos en la selección',
+        ]);
+
+        if($validator->fails()){
+            return response()->json([
+                "success" => false,
+                "message" => $validator->errors()->first(),
+            ], 422);
+        }
+
+        $modelRendicion = new Rendicion;
+        $result = $modelRendicion->agregarGastosRendicion($user->id, $validator->validated());
+
+        if($result["val"]){
+            return response()->json([
+                "success" => true,
+                "rendicion" => $result["rendicion"],
+            ], 200);
+        }else{
+            return response()->json([
+                "success" => false,
+                "message" => $result["message"],
+            ], $result["status"]);
+        }
+    }
+
+    public function enviarRendicion(Request $request){
+
+        $user = Auth::user();
+        /** @var \App\Core\Models\Usuario $user */
+
+        $validator = Validator::make($request->all(), [
+            'id_rendicion' => 'required|integer',
+        ], [
+            'id_rendicion.required' => 'Debe indicar la rendición',
+            'id_rendicion.integer'  => 'La rendición indicada no es válida',
+        ]);
+
+        if($validator->fails()){
+            return response()->json([
+                "success" => false,
+                "message" => $validator->errors()->first(),
+            ], 422);
+        }
+
+        $modelRendicion = new Rendicion;
+        $result = $modelRendicion->enviarRendicion($user->id, $validator->validated());
+
+        if($result["val"]){
+            return response()->json([
+                "success" => true,
+                "rendicion" => $result["rendicion"],
+            ], 200);
+        }else{
+            return response()->json([
+                "success" => false,
+                "message" => $result["message"],
+            ], $result["status"]);
+        }
+    }
+
+    public function corregirRendicion(Request $request){
+
+        $user = Auth::user();
+        /** @var \App\Core\Models\Usuario $user */
+
+        $validator = Validator::make($request->all(), [
+            'id_rendicion' => 'required|integer',
+        ], [
+            'id_rendicion.required' => 'Debe indicar la rendición',
+            'id_rendicion.integer'  => 'La rendición indicada no es válida',
+        ]);
+
+        if($validator->fails()){
+            return response()->json([
+                "success" => false,
+                "message" => $validator->errors()->first(),
+            ], 422);
+        }
+
+        $modelRendicion = new Rendicion;
+        $result = $modelRendicion->corregirRendicion($user->id, $validator->validated());
+
+        if($result["val"]){
+            return response()->json([
+                "success" => true,
+                "rendicion" => $result["rendicion"],
+            ], 200);
+        }else{
+            return response()->json([
+                "success" => false,
+                "message" => $result["message"],
+            ], $result["status"]);
+        }
+    }
+
 }

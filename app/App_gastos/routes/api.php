@@ -19,4 +19,7 @@ Route::middleware(['auth:sanctum', 'Action:4'])->group(function () { // rendicio
     Route::post('getRendiciones', [RendicionController::class, 'getRendiciones']);
     Route::post('crearRendicion', [RendicionController::class, 'crearRendicion']);
     Route::post('quitarGastoRendicion', [RendicionController::class, 'quitarGastoRendicion']);
+    Route::post('agregarGastosRendicion', [RendicionController::class, 'agregarGastosRendicion']);
+    Route::post('enviarRendicion', [RendicionController::class, 'enviarRendicion']);
+    Route::post('corregirRendicion', [RendicionController::class, 'corregirRendicion']);
 });
