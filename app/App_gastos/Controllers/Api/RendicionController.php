@@ -225,4 +225,77 @@ class RendicionController
         }
     }
 
+    public function eliminarRendicion(Request $request){
+
+        $user = Auth::user();
+        /** @var \App\Core\Models\Usuario $user */
+
+        $validator = Validator::make($request->all(), [
+            'id_rendicion' => 'required|integer',
+        ], [
+            'id_rendicion.required' => 'Debe indicar la rendición',
+            'id_rendicion.integer'  => 'La rendición indicada no es válida',
+        ]);
+
+        if($validator->fails()){
+            return response()->json([
+                "success" => false,
+                "message" => $validator->errors()->first(),
+            ], 422);
+        }
+
+        $modelRendicion = new Rendicion;
+        $result = $modelRendicion->eliminarRendicion($user->id, $validator->validated());
+
+        if($result["val"]){
+            return response()->json([
+                "success" => true,
+                "id_rendicion" => $result["id_rendicion"],
+            ], 200);
+        }else{
+            return response()->json([
+                "success" => false,
+                "message" => $result["message"],
+            ], $result["status"]);
+        }
+    }
+
+    public function editarDescripcionRendicion(Request $request){
+
+        $user = Auth::user();
+        /** @var \App\Core\Models\Usuario $user */
+
+        $validator = Validator::make($request->all(), [
+            'id_rendicion' => 'required|integer',
+            'descripcion'  => 'nullable|string|max:255',
+        ], [
+            'id_rendicion.required' => 'Debe indicar la rendición',
+            'id_rendicion.integer'  => 'La rendición indicada no es válida',
+            'descripcion.string'    => 'La descripción no es válida',
+            'descripcion.max'       => 'La descripción no puede superar 255 caracteres',
+        ]);
+
+        if($validator->fails()){
+            return response()->json([
+                "success" => false,
+                "message" => $validator->errors()->first(),
+            ], 422);
+        }
+
+        $modelRendicion = new Rendicion;
+        $result = $modelRendicion->editarDescripcionRendicion($user->id, $validator->validated());
+
+        if($result["val"]){
+            return response()->json([
+                "success" => true,
+                "rendicion" => $result["rendicion"],
+            ], 200);
+        }else{
+            return response()->json([
+                "success" => false,
+                "message" => $result["message"],
+            ], $result["status"]);
+        }
+    }
+
 }

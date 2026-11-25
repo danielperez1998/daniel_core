@@ -1,9 +1,11 @@
 ESTADOS DE RENDICIÓN
 
 1. Borrador
-   - Recién creada, o devuelta a borrador tras editar un gasto de una rendición rechazada.
+   - Recién creada, o devuelta a borrador desde Rechazada con "Corregir rendición" (corregirRendicion).
    - Se pueden agregar, quitar y editar gastos.
-   - Se puede enviar si tiene al menos un gasto.
+   - Se puede editar la descripción (editarDescripcionRendicion).
+   - Se puede enviar si tiene al menos un gasto y una descripción.
+   - Se puede eliminar (eliminarRendicion): sus gastos vuelven a "Sin rendir".
 
 2. Enviada
    - El usuario la envió a revisión.
@@ -15,9 +17,10 @@ ESTADOS DE RENDICIÓN
 
 4. Rechazada
    - El revisor la rechazó.
-   - Se pueden editar sus gastos.
-   - Al guardar la edición de cualquier gasto, la rendición pasa a Borrador
-     y se avisa al usuario que debe reenviarla.
+   - Solo lectura: no se pueden agregar, quitar ni editar gastos.
+   - Para corregirla se pasa a Borrador con "Corregir rendición" (corregirRendicion).
+   - Se puede eliminar directamente, sin pasar a Borrador (eliminarRendicion): sus gastos
+     vuelven a "Sin rendir" y se pierde el motivo y la fecha de rechazo.
 
 5. Pagada
    - Se pagaron los gastos.
@@ -29,20 +32,25 @@ Reglas de la rendición:
 - Empresa y moneda las definen sus gastos (no se guardan en la rendición): todos deben compartirlas.
 - Si queda sin gastos, acepta cualquier gasto "Sin rendir" de la misma política.
 - Si la relación rendidor_politica o la política están inactivas (eliminación pasiva),
-  no se puede crear rendición ni agregarle gastos; el usuario debe editar o eliminar esos gastos.
+  no se puede crear rendición, agregarle gastos ni editar esos gastos; el usuario los quita
+  del borrador (si están en uno), los elimina y los vuelve a ingresar en otra política.
+- Si la política ya no tiene habilitado el tipo del gasto, ese gasto tampoco se puede editar.
 
 
 ESTADOS DE GASTO
 
 1. Sin rendir
    - No pertenece a ninguna rendición.
-   - Se puede editar libremente.
+   - Se puede editar y eliminar (eliminar borra también su comprobante).
    - Puede agregarse a una rendición que cumpla sus condiciones.
 
 2. En rendición
    - Pertenece a una rendición (Borrador, Enviada, Aprobada o Rechazada).
-   - Si la rendición está en Borrador o Rechazada, se puede editar.
-   - Si la rendición está Enviada o Aprobada, no se puede editar.
+   - Solo se puede editar si la rendición está en Borrador.
+   - Si la rendición está Enviada, Aprobada o Rechazada, no se puede editar
+     (una rechazada primero se pasa a Borrador con "Corregir rendición").
+   - No se puede eliminar: primero se quita de la rendición (solo en Borrador),
+     o se elimina la rendición completa (Borrador o Rechazada) y el gasto vuelve a "Sin rendir".
    - Al estar en una rendición, no se puede cambiar empresa, política ni moneda.
 
 3. Pagado
@@ -166,6 +174,7 @@ CREATE TABLE IF NOT EXISTS rediciones.rendicion
     fecha_pago timestamp with time zone,
     fecha_rechazo timestamp with time zone,
     fecha_aprobado timestamp with time zone,
+    fecha_envio timestamp with time zone,
     PRIMARY KEY (id)
 );
 

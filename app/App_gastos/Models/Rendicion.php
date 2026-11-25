@@ -354,7 +354,7 @@ class Rendicion extends Model
     // $fk_uss es el id de user_system_core
     // $datos ya viene validado en formato por el controlador; aqui se validan las reglas de negocio
     // envia a revision una rendicion en borrador; los gastos no cambian (siguen en_rendicion)
-    // el aprobador se asigna segun el total en CLP: aprobador1 hasta max_aprobador1, sobre eso aprobador2 (sin limite)
+    // no asigna aprobador: fk_aprobador indica quien la aprobo y se llena al aprobar
     public function enviarRendicion($fk_uss, $datos){
 
         $dataReturn = [
@@ -380,8 +380,7 @@ class Rendicion extends Model
                     ->where('rp.fk_uss', $fk_uss)
                     ->lock('for update of r')
                     ->first([
-                        'r.id', 'r.estado', 'r.fk_rendidor', 'rp.activo', 'p.activa',
-                        'p.fk_aprobador1', 'p.max_aprobador1', 'p.fk_aprobador2',
+                        'r.id', 'r.estado', 'r.fk_rendidor', 'r.descripcion', 'rp.activo', 'p.activa',
                     ]);
 
                 if (!$rendicion) {
@@ -390,6 +389,10 @@ class Rendicion extends Model
 
                 if ($rendicion->estado !== self::ESTADO_RENDICION_BORRADOR) {
                     return "La rendición ya no está en borrador";
+                }
+
+                if ($rendicion->descripcion === null || trim($rendicion->descripcion) === '') {
+                    return "Ingresa una descripción antes de enviar";
                 }
 
                 // eliminacion pasiva: relacion o politica inactiva no permite enviar
@@ -420,53 +423,13 @@ class Rendicion extends Model
                     return "Todos los gastos deben tener la misma empresa y moneda";
                 }
 
-                // asignacion de aprobador segun politica
-                if ($rendicion->fk_aprobador1 === null) {
-                    return "La política no tiene un aprobador asignado";
-                }
-
-                $fkAprobador = $rendicion->fk_aprobador1;
-
-                // sin maximo el aprobador1 no tiene limite
-                if ($rendicion->max_aprobador1 !== null) {
-
-                    $fkMoneda = $gastos->first()->fk_moneda;
-                    $valorClp = 1;
-
-                    if ((int) $fkMoneda !== Gasto::MONEDA_CLP) {
-                        // ultimo tipo de cambio disponible para la moneda
-                        $tipoCambio = $conn->table('rediciones.tipo_cambio')
-                            ->where('fk_moneda', $fkMoneda)
-                            ->where('fecha', '<=', now()->toDateString())
-                            ->orderByDesc('fecha')
-                            ->orderByDesc('id')
-                            ->first(['valor_clp']);
-
-                        if (!$tipoCambio) {
-                            return "No hay tipo de cambio disponible para la moneda de la rendición";
-                        }
-
-                        $valorClp = (int) $tipoCambio->valor_clp;
-                    }
-
-                    // monto es numeric(10, 2): se redondea la suma a 2 para eliminar ruido de punto flotante
-                    $total    = round($gastos->sum(fn ($g) => (float) $g->monto), 2);
-                    $totalClp = round($total * $valorClp, 2);
-
-                    if ($totalClp > (int) $rendicion->max_aprobador1) {
-                        if ($rendicion->fk_aprobador2 === null) {
-                            return "El monto de la rendición excede el límite de aprobación de la política";
-                        }
-                        $fkAprobador = $rendicion->fk_aprobador2;
-                    }
-                }
-
                 // se limpian los datos de un rechazo anterior; la fecha de la rendicion no cambia
+                // fecha_envio guarda el ultimo envio (se sobrescribe al reenviar tras un rechazo)
                 $conn->table('rediciones.rendicion')
                     ->where('id', $idRendicion)
                     ->update([
                         'estado'         => self::ESTADO_RENDICION_ENVIADA,
-                        'fk_aprobador'   => $fkAprobador,
+                        'fecha_envio'    => now(),
                         'motivo_rechazo' => null,
                         'fecha_rechazo'  => null,
                     ]);
@@ -536,7 +499,7 @@ class Rendicion extends Model
                     return "La rendición no está rechazada";
                 }
 
-                // un borrador no tiene aprobador; se vuelve a asignar al enviar
+                // un borrador no tiene aprobador; fk_aprobador indica quien la aprobo
                 $conn->table('rediciones.rendicion')
                     ->where('id', $idRendicion)
                     ->update([
@@ -565,6 +528,150 @@ class Rendicion extends Model
             Log::error('corregirRendicion: '.$e->getMessage());
             $dataReturn["status"] = 500;
             $dataReturn["message"] = "No fue posible corregir la rendición";
+        }
+
+        return $dataReturn;
+    }
+
+    // $fk_uss es el id de user_system_core
+    // $datos ya viene validado en formato por el controlador; aqui se validan las reglas de negocio
+    // elimina una rendicion en borrador o rechazada y sus gastos vuelven a sin rendir
+    // no se valida que la politica o la relacion rendidor_politica esten activas: se debe poder liberar sus gastos
+    public function eliminarRendicion($fk_uss, $datos){
+
+        $dataReturn = [
+            "val" => false,
+            "message" => "",
+            "status" => 422,
+            "id_rendicion" => null,
+        ];
+
+        try {
+            $conn = DB::connection("pgsql");
+
+            $idRendicion = (int) $datos['id_rendicion'];
+
+            // la transaccion retorna null si todo salio bien, o un string con el mensaje de error de negocio
+            $error = $conn->transaction(function () use ($conn, $fk_uss, $idRendicion) {
+
+                // se bloquea primero la rendicion y despues sus gastos, en el mismo orden que los demas endpoints
+                $rendicion = $conn->table('rediciones.rendicion as r')
+                    ->join('rediciones.rendidor_politica as rp', 'rp.id', '=', 'r.fk_rendidor')
+                    ->where('r.id', $idRendicion)
+                    ->where('rp.fk_uss', $fk_uss)
+                    ->lock('for update of r')
+                    ->first(['r.id', 'r.estado']);
+
+                if (!$rendicion) {
+                    return "La rendición no está disponible";
+                }
+
+                if (!in_array($rendicion->estado, [self::ESTADO_RENDICION_BORRADOR, self::ESTADO_RENDICION_RECHAZADA], true)) {
+                    return "Solo se pueden eliminar rendiciones en borrador o rechazadas";
+                }
+
+                $conn->table('rediciones.gasto')
+                    ->where('fk_rendicion', $idRendicion)
+                    ->lockForUpdate()
+                    ->get(['id']);
+
+                $conn->table('rediciones.gasto')
+                    ->where('fk_rendicion', $idRendicion)
+                    ->update([
+                        'fk_rendicion' => null,
+                        'estado'       => Gasto::ESTADO_GASTO_SIN_RENDIR,
+                    ]);
+
+                $conn->table('rediciones.rendicion')
+                    ->where('id', $idRendicion)
+                    ->delete();
+
+                return null;
+            });
+
+            if (is_string($error)) {
+                $dataReturn["message"] = $error;
+                return $dataReturn;
+            }
+
+            $dataReturn["id_rendicion"] = $idRendicion;
+            $dataReturn["val"] = true;
+
+        } catch (\Throwable $e) {
+            Log::error('eliminarRendicion: '.$e->getMessage());
+            $dataReturn["status"] = 500;
+            $dataReturn["message"] = "No fue posible eliminar la rendición";
+        }
+
+        return $dataReturn;
+    }
+
+    // $fk_uss es el id de user_system_core
+    // $datos ya viene validado en formato por el controlador; aqui se validan las reglas de negocio
+    // guarda la descripcion de una rendicion en borrador (sin espacios al inicio ni al final; vacia se guarda null)
+    // no se revisa si la politica esta activa: la descripcion no afecta los gastos y enviar ya bloquea una politica inactiva
+    public function editarDescripcionRendicion($fk_uss, $datos){
+
+        $dataReturn = [
+            "val" => false,
+            "message" => "",
+            "status" => 422,
+            "rendicion" => null,
+        ];
+
+        try {
+            $conn = DB::connection("pgsql");
+
+            $idRendicion = (int) $datos['id_rendicion'];
+            $descripcion = trim((string) ($datos['descripcion'] ?? ''));
+            $descripcion = $descripcion === '' ? null : $descripcion;
+
+            // la transaccion retorna null si todo salio bien, o un string con el mensaje de error de negocio
+            $error = $conn->transaction(function () use ($conn, $fk_uss, $idRendicion, $descripcion) {
+
+                // se bloquea solo la fila de la rendicion para que no se envie desde otro dispositivo a la vez
+                $rendicion = $conn->table('rediciones.rendicion as r')
+                    ->join('rediciones.rendidor_politica as rp', 'rp.id', '=', 'r.fk_rendidor')
+                    ->where('r.id', $idRendicion)
+                    ->where('rp.fk_uss', $fk_uss)
+                    ->lock('for update of r')
+                    ->first(['r.id', 'r.estado']);
+
+                if (!$rendicion) {
+                    return "La rendición no está disponible";
+                }
+
+                if ($rendicion->estado !== self::ESTADO_RENDICION_BORRADOR) {
+                    return "La rendición ya no está en borrador";
+                }
+
+                $conn->table('rediciones.rendicion')
+                    ->where('id', $idRendicion)
+                    ->update([
+                        'descripcion' => $descripcion,
+                    ]);
+
+                return null;
+            });
+
+            if (is_string($error)) {
+                $dataReturn["message"] = $error;
+                return $dataReturn;
+            }
+
+            $rendicion = $this->queryRendiciones($conn, $fk_uss)
+                ->where('r.id', $idRendicion)
+                ->first();
+
+            $gastos = $this->getGastosPorRendicion($conn, $fk_uss, [$idRendicion]);
+
+            $dataReturn["rendicion"] = $this->formatRendicion($rendicion, $gastos);
+            $dataReturn["val"] = true;
+
+        } catch (\Throwable $e) {
+            Log::error('editarDescripcionRendicion: '.$e->getMessage());
+            $dataReturn["status"] = 500;
+            $dataReturn["message"] = "No fue posible guardar la descripción";
         }
 
         return $dataReturn;

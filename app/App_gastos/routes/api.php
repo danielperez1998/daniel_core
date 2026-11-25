@@ -7,6 +7,9 @@ Route::middleware(['auth:sanctum', 'Action:4'])->group(function () { // rendicio
     Route::post('getGastos', [GastoController::class, 'getGastos']);
     Route::post('crearGastoMonto', [GastoController::class, 'crearGastoMonto']);
     Route::post('crearGastoDistancia', [GastoController::class, 'crearGastoDistancia']);
+    Route::post('getComprobante', [GastoController::class, 'getComprobante']);
+    Route::post('editarGasto', [GastoController::class, 'editarGasto']);
+    Route::post('eliminarGasto', [GastoController::class, 'eliminarGasto']);
 });
 
 use App\App_gastos\Controllers\Api\CatalogoController;
@@ -22,4 +25,6 @@ Route::middleware(['auth:sanctum', 'Action:4'])->group(function () { // rendicio
     Route::post('agregarGastosRendicion', [RendicionController::class, 'agregarGastosRendicion']);
     Route::post('enviarRendicion', [RendicionController::class, 'enviarRendicion']);
     Route::post('corregirRendicion', [RendicionController::class, 'corregirRendicion']);
+    Route::post('eliminarRendicion', [RendicionController::class, 'eliminarRendicion']);
+    Route::post('editarDescripcionRendicion', [RendicionController::class, 'editarDescripcionRendicion']);
 });

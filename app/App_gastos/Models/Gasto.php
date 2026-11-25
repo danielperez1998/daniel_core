@@ -218,7 +218,338 @@ class Gasto extends Model
         return $dataReturn;
     }
 
-    // reglas comunes al crear un gasto: rendidor del usuario activo con politica activa,
+    // $fk_uss es el id de user_system_core
+    // solo los gastos de monto tienen comprobante; si hubiera mas de una fila se entrega la mas reciente
+    public function getComprobante($fk_uss, $idGasto){
+
+        $dataReturn = [
+            "val" => false,
+            "message" => "",
+            "status" => 422,
+            "comprobante" => null,
+        ];
+
+        try {
+            $conn = DB::connection("pgsql");
+
+            $gasto = $this->queryGastoUsuario($conn, $fk_uss, $idGasto)
+                ->first(['g.id', 'g.fk_tipo_gasto']);
+
+            if (!$gasto) {
+                $dataReturn["message"] = "El gasto no está disponible";
+                return $dataReturn;
+            }
+
+            $comprobante = null;
+
+            if ($gasto->fk_tipo_gasto == self::TIPO_GASTO_MONTO) {
+                $comprobante = $conn->table('rediciones.comprobante')
+                    ->where('fk_gasto', $gasto->id)
+                    ->orderByDesc('fecha')
+                    ->orderByDesc('id')
+                    ->first(['img']);
+            }
+
+            if (!$comprobante) {
+                $dataReturn["message"] = "El gasto no tiene comprobante";
+                return $dataReturn;
+            }
+
+            // pdo_pgsql entrega bytea como stream; se codifica en php porque encode() de postgres
+            // inserta saltos de linea cada 76 caracteres
+            $img = is_resource($comprobante->img)
+                ? stream_get_contents($comprobante->img)
+                : $comprobante->img;
+
+            $dataReturn["comprobante"] = base64_encode($img);
+            $dataReturn["val"] = true;
+
+        } catch (\Throwable $e) {
+            Log::error('getComprobante: '.$e->getMessage());
+            $dataReturn["status"] = 500;
+            $dataReturn["message"] = "No fue posible obtener el comprobante";
+        }
+
+        return $dataReturn;
+    }
+
+    // $fk_uss es el id de user_system_core
+    // tipo del gasto guardado, para que el controlador valide los campos de ese tipo antes de editar
+    public function getTipoGasto($fk_uss, $idGasto){
+
+        $dataReturn = [
+            "val" => false,
+            "message" => "",
+            "status" => 422,
+            "tipo" => null,
+        ];
+
+        try {
+            $conn = DB::connection("pgsql");
+
+            $gasto = $this->queryGastoUsuario($conn, $fk_uss, $idGasto)
+                ->first(['g.fk_tipo_gasto']);
+
+            if (!$gasto) {
+                $dataReturn["message"] = "El gasto no está disponible";
+                return $dataReturn;
+            }
+
+            $dataReturn["tipo"] = (int) $gasto->fk_tipo_gasto;
+            $dataReturn["val"] = true;
+
+        } catch (\Throwable $e) {
+            Log::error('getTipoGasto: '.$e->getMessage());
+            $dataReturn["status"] = 500;
+            $dataReturn["message"] = "No fue posible editar el gasto";
+        }
+
+        return $dataReturn;
+    }
+
+    // $fk_uss es el id de user_system_core
+    // $datos ya viene validado en formato por el controlador segun el tipo guardado; aqui se validan las reglas de negocio
+    // reemplazo completo de los campos editables; fk_rendidor, fk_tipo_gasto, fk_rendicion y estado nunca cambian
+    public function editarGasto($fk_uss, $idGasto, $datos){
+
+        $dataReturn = [
+            "val" => false,
+            "message" => "",
+            "status" => 422,
+            "gasto" => null,
+        ];
+
+        try {
+            $conn = DB::connection("pgsql");
+
+            // la transaccion retorna null si todo salio bien, o un string con el mensaje de error de negocio
+            $error = $conn->transaction(function () use ($conn, $fk_uss, $idGasto, $datos) {
+
+                // lectura sin bloqueo solo para conocer la rendicion: se bloquea primero la rendicion y
+                // despues el gasto, en el mismo orden que el resto de las operaciones de rendicion (evita deadlocks)
+                $previo = $this->queryGastoUsuario($conn, $fk_uss, $idGasto)
+                    ->first(['g.fk_rendicion']);
+
+                if (!$previo) {
+                    return "El gasto no está disponible";
+                }
+
+                $rendicion = null;
+
+                if ($previo->fk_rendicion !== null) {
+                    // bloqueada para que no se envie desde otro dispositivo mientras se edita
+                    $rendicion = $conn->table('rediciones.rendicion')
+                        ->where('id', $previo->fk_rendicion)
+                        ->lockForUpdate()
+                        ->first(['id', 'estado']);
+                }
+
+                $gasto = $conn->table('rediciones.gasto')
+                    ->where('id', $idGasto)
+                    ->lockForUpdate()
+                    ->first();
+
+                if (!$gasto) {
+                    return "El gasto no está disponible";
+                }
+
+                // si entre la lectura y el bloqueo el gasto se movio de rendicion, la rendicion bloqueada no es la suya
+                if ($gasto->fk_rendicion != $previo->fk_rendicion) {
+                    return "El gasto no se puede editar";
+                }
+
+                if ($gasto->estado === self::ESTADO_GASTO_PAGADO) {
+                    return "El gasto no se puede editar";
+                }
+
+                if ($gasto->fk_rendicion !== null
+                    && (!$rendicion || $rendicion->estado !== Rendicion::ESTADO_RENDICION_BORRADOR)) {
+                    return "El gasto no se puede editar";
+                }
+
+                $esMonto = $gasto->fk_tipo_gasto == self::TIPO_GASTO_MONTO;
+
+                // misma validacion de catalogo que al crear, con la politica guardada en el gasto
+                $validacion = $this->validarCondicionesPolitica(
+                    $conn, $fk_uss,
+                    ['fk_rendidor' => $gasto->fk_rendidor] + $datos,
+                    (int) $gasto->fk_tipo_gasto,
+                    "El tipo de gasto ya no está habilitado en la política"
+                );
+
+                if ($validacion["message"] !== "") {
+                    return $validacion["message"];
+                }
+
+                // gasto de distancia: la moneda sigue siendo CLP
+                $fk_moneda = $esMonto ? (int) $datos['fk_moneda'] : (int) $gasto->fk_moneda;
+
+                if ($esMonto) {
+                    $monedaValida = $conn->table('rediciones.moneda')
+                        ->where('id', $fk_moneda)
+                        ->exists();
+
+                    if (!$monedaValida) {
+                        return "La moneda seleccionada no es válida";
+                    }
+                }
+
+                // empresa y moneda las definen los gastos de la rendicion: todos deben compartirlas
+                if ($gasto->fk_rendicion !== null
+                    && ((int) $datos['fk_empresa'] !== (int) $gasto->fk_empresa
+                        || $fk_moneda !== (int) $gasto->fk_moneda)) {
+                    return "No se puede cambiar la empresa ni la moneda de un gasto en rendición";
+                }
+
+                if ($esMonto) {
+
+                    $conn->table('rediciones.gasto')
+                        ->where('id', $idGasto)
+                        ->update([
+                            'fk_cuenta'   => $datos['fk_cuenta'],
+                            'fk_empresa'  => $datos['fk_empresa'],
+                            'fk_moneda'   => $fk_moneda,
+                            'fecha_gasto' => $datos['fecha_gasto'],
+                            'monto'       => $datos['monto'],
+                            'proveedor'   => $this->textoOpcional($datos['proveedor'] ?? null),
+                            'descripcion' => $this->textoOpcional($datos['descripcion'] ?? null),
+                        ]);
+
+                    // comprobante nuevo: reemplaza la foto; queda siempre una sola fila por gasto
+                    if (!empty($datos['comprobante'])) {
+                        $conn->table('rediciones.comprobante')
+                            ->where('fk_gasto', $idGasto)
+                            ->delete();
+
+                        $conn->insert(
+                            "insert into rediciones.comprobante (fk_gasto, img, fecha) values (?, decode(?, 'base64'), ?)",
+                            [$idGasto, $datos['comprobante'], now()]
+                        );
+                    }
+
+                } else {
+
+                    // se mantiene la tarifa del gasto (no la vigente) para que editar no cambie el valor del km
+                    $tarifa = $conn->table('rediciones.tarifa_kilometro')
+                        ->where('id', $gasto->fk_tarifa_kilometro)
+                        ->first(['valor_km']);
+
+                    if (!$tarifa) {
+                        throw new \RuntimeException("gasto {$idGasto} sin tarifa por kilómetro");
+                    }
+
+                    // mismo calculo que al crear
+                    $monto = round(round((float) $datos['kilometros'] * (float) $tarifa->valor_km, 4), 0);
+
+                    if ($monto > self::MONTO_MAXIMO) {
+                        return "El monto calculado excede el máximo permitido";
+                    }
+
+                    $conn->table('rediciones.gasto')
+                        ->where('id', $idGasto)
+                        ->update([
+                            'fk_cuenta'   => $datos['fk_cuenta'],
+                            'fk_empresa'  => $datos['fk_empresa'],
+                            'fecha_gasto' => $datos['fecha_gasto'],
+                            'kilometros'  => $datos['kilometros'],
+                            'monto'       => $monto,
+                            'origen'      => trim($datos['origen']),
+                            'destino'     => trim($datos['destino']),
+                            'descripcion' => $this->textoOpcional($datos['descripcion'] ?? null),
+                        ]);
+                }
+
+                return null;
+            });
+
+            if (is_string($error)) {
+                $dataReturn["message"] = $error;
+                return $dataReturn;
+            }
+
+            $gasto = $this->queryGastos($conn, $fk_uss)
+                ->where('g.id', $idGasto)
+                ->first();
+
+            $dataReturn["gasto"] = $this->formatGasto($gasto);
+            $dataReturn["val"] = true;
+
+        } catch (\Throwable $e) {
+            Log::error('editarGasto: '.$e->getMessage());
+            $dataReturn["status"] = 500;
+            $dataReturn["message"] = "No fue posible editar el gasto";
+        }
+
+        return $dataReturn;
+    }
+
+    // $fk_uss es el id de user_system_core
+    // elimina un gasto sin rendir con su comprobante; no valida la politica activa: es justamente
+    // la salida para los gastos de una politica desactivada
+    public function eliminarGasto($fk_uss, $idGasto){
+
+        $dataReturn = [
+            "val" => false,
+            "message" => "",
+            "status" => 422,
+            "id_gasto" => null,
+        ];
+
+        try {
+            $conn = DB::connection("pgsql");
+
+            $error = $conn->transaction(function () use ($conn, $fk_uss, $idGasto) {
+
+                $gasto = $this->queryGastoUsuario($conn, $fk_uss, $idGasto)
+                    ->lock('for update of g')
+                    ->first(['g.id', 'g.estado', 'g.fk_rendicion']);
+
+                if (!$gasto) {
+                    return "El gasto no está disponible";
+                }
+
+                if ($gasto->estado !== self::ESTADO_GASTO_SIN_RENDIR || $gasto->fk_rendicion !== null) {
+                    return "Solo se pueden eliminar gastos sin rendir";
+                }
+
+                // comprobante primero: la fk no tiene cascade
+                $conn->table('rediciones.comprobante')
+                    ->where('fk_gasto', $idGasto)
+                    ->delete();
+
+                $conn->table('rediciones.gasto')
+                    ->where('id', $idGasto)
+                    ->delete();
+
+                return null;
+            });
+
+            if (is_string($error)) {
+                $dataReturn["message"] = $error;
+                return $dataReturn;
+            }
+
+            $dataReturn["id_gasto"] = $idGasto;
+            $dataReturn["val"] = true;
+
+        } catch (\Throwable $e) {
+            Log::error('eliminarGasto: '.$e->getMessage());
+            $dataReturn["status"] = 500;
+            $dataReturn["message"] = "No fue posible eliminar el gasto";
+        }
+
+        return $dataReturn;
+    }
+
+    // gasto por id, solo si pertenece a alguna relacion rendidor_politica del usuario
+    private function queryGastoUsuario($conn, $fk_uss, $idGasto){
+        return $conn->table('rediciones.gasto as g')
+            ->join('rediciones.rendidor_politica as rp', 'rp.id', '=', 'g.fk_rendidor')
+            ->where('g.id', $idGasto)
+            ->where('rp.fk_uss', $fk_uss);
+    }
+
+    // reglas comunes al crear o editar un gasto: rendidor del usuario activo con politica activa,
     // tipo de gasto habilitado, cuenta y empresa permitidas para la politica
     // retorna ["rendidor" => obj|null, "message" => ""] ; message distinto de "" indica error
     private function validarCondicionesPolitica($conn, $fk_uss, $datos, $fk_tipo_gasto, $mensajeTipoNoPermitido){
