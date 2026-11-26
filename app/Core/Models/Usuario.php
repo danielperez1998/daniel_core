@@ -351,54 +351,6 @@ class Usuario extends Authenticatable
 
     }
 
-    public function deleteFmcToken($token,$id){
-
-        $disp = config('danielCore.tables.dispositivos');
-
-        $connPg = DB::connection("pgsql");
-
-        $connPg->table("$disp")
-            ->where("$disp.token",$token)
-            ->where("$disp.fk_user",$id)
-            ->delete();
-            
-    }
-
-    public function registrarTokenDispositivo($id_uss,$token,$plataforma){
-
-        $dataReturn = [
-            "val" => false,
-            "message" => "",
-        ];
-
-        try {
-            $connPg = DB::connection("pgsql");
-
-            $connPg->table('dispositivos')->upsert(
-                [
-                    [
-                        'fk_user'     => $id_uss,
-                        'token'      => $token,
-                        'plataforma' => $plataforma,
-                        'fecha'      => DB::raw('NOW()'),
-                    ]
-                ],
-                ['token'],
-                ['fk_user', 'plataforma', 'fecha']
-            );            
-
-            $dataReturn["val"] = true;
-        }catch (\Throwable $e) {
-            $mensaje = $e->getMessage();
-            Log::info($mensaje);
-            $dataReturn["val"] = false;
-            $dataReturn["message"] = $mensaje;
-        }
-
-        return $dataReturn;
-
-    }
-
     public function sanctumSetSessionData($idToken,$data){
 
         $tokenTable = config('danielCore.tables.personal_access_tokens');

@@ -7,6 +7,7 @@ use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\RateLimiter;
 use Illuminate\Http\Request;
 use App\Core\Models\Usuario;
+use App\Core\Models\Notificacion;
 
 
 class LoginController
@@ -16,12 +17,20 @@ class LoginController
         $request->validate([
             'tokenDispositivo' => ['required', 'string'],
             'plataforma' => ['required', 'string'],
+            'app' => ['required', 'string'],
         ]);
         $data = $request->json()->all();
-        $modelUsuario = new Usuario();
+        $modelNotificacion = new Notificacion();
+
+        $app = $modelNotificacion->getAppByCodigo($data["app"]);
+        if(!$app){
+            return response()->json([
+                'message' => 'app no válida',
+            ], 422);
+        }
 
         $user = Auth::user();
-        $registroResult = $modelUsuario->registrarTokenDispositivo($user->id,$data["tokenDispositivo"],$data["plataforma"]);
+        $registroResult = $modelNotificacion->registrarTokenDispositivo($user->id,$data["tokenDispositivo"],$data["plataforma"],$app->id);
 
         if($registroResult["val"]){
             return response()->json([
@@ -151,8 +160,8 @@ class LoginController
 
         $data = $request->json()->all();
 
-        $modelUsuario = new Usuario();
-        $modelUsuario->deleteFmcToken($data["fmcToken"],$user->id);
+        $modelNotificacion = new Notificacion();
+        $modelNotificacion->deleteFmcToken($data["fmcToken"],$user->id);
 
         $request->user()->currentAccessToken()->delete();
 

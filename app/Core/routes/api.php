@@ -10,3 +10,8 @@ Route::middleware(['auth:sanctum'])->group(function () { // inventario app
     Route::post('tokenRefresh', [LoginController::class, 'tokenRefresh']); // sin sesion
     Route::post('registrarTokenFmc', [LoginController::class, 'registrarTokenFmc']); // sin sesion
 });
+
+use App\Core\Controllers\Api\NotificacionController;
+Route::middleware(['auth:sanctum'])->group(function () { // bandeja de notificaciones por app
+    Route::post('getNotificaciones', [NotificacionController::class, 'getNotificaciones']);
+});

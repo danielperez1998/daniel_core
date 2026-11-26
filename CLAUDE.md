@@ -1,5 +1,8 @@
 # CLAUDE.md
 
+
+# esto es desarrollo no produccion
+
 ## Forma de trabajo
 - Antes de cambiar algo, presenta un plan detallado
 - No modifiques ningún archivo sin autorización explícita del usuario.

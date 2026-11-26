@@ -22,6 +22,10 @@ return [
         
         'personal_access_tokens' => 'personal_access_tokens',
         'dispositivos' => 'dispositivos',
+        //apps moviles que reciben push (dispositivos y notificaciones se asocian a una app)
+        'apps' => 'apps',
+        //bandeja de notificaciones de cada usuario por app
+        'notificaciones' => 'notificaciones',
         //logs de acciones de usuarios, compartida por todos los sistemas
         'logs' => 'logs',
     ],

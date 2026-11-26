@@ -11,11 +11,6 @@ use PDO;
 class Oc extends Model
 {
 
-    public function saveNotify($arrSave){
-        DB::table('notificaciones')
-            ->insert($arrSave);
-    }
-
     public function saveOrderNotified($arrSave){
         DB::table('ordenes_notificadas')
             ->insert($arrSave);

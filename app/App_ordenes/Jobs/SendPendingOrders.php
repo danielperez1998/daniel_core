@@ -7,15 +7,15 @@ use Illuminate\Foundation\Queue\Queueable;
 
 
 use App\App_ordenes\Models\Oc;
-use App\App_ordenes\Models\Notification;
-
-use Kreait\Firebase\Messaging\CloudMessage;
-use Kreait\Laravel\Firebase\Facades\Firebase;
+use App\Core\Jobs\EnviarNotificacion;
 
 
 class SendPendingOrders implements ShouldQueue
 {
     use Queueable;
+
+    // app movil a la que llegan las notificaciones de ordenes
+    private const APP = 'aprobaciones_gv';
 
     public $data;
     /**
@@ -31,12 +31,11 @@ class SendPendingOrders implements ShouldQueue
      */
     public function handle(): void
     {
-        
+
         $user = $this->data['user'];
-        $orders = $this->data['orders'];    
-        
+        $orders = $this->data['orders'];
+
         $modelOc = new Oc();
-        $modelNotify = new Notification();
 
         $orders = $modelOc->getOrdersNotNotified(
             $orders,
@@ -44,12 +43,9 @@ class SendPendingOrders implements ShouldQueue
         );
 
         if(count($orders) > 0){
-            
-            $arrSave = [];
-            $arrNotify = [];
 
-            $valAlguna = false;
-            
+            $arrSave = [];
+
             foreach($orders as $orden){
 
                 $arrSave []= [
@@ -57,87 +53,17 @@ class SendPendingOrders implements ShouldQueue
                     "fk_user" => $user->id,
                 ];
 
-                $notify = [];
+                $titulo = 'Nueva Orden';
+                $cuerpo = $orden['proveedor'] . "\n" .
+                        $orden['moneda'] . ' ' .
+                        $this->formatearMonto($orden['monto']);
 
-                foreach ($user->dispositivos as $disp) {
-
-                    if (!in_array($disp->plataforma, ['android', 'ios'])) {
-                        continue;
-                    }
-
-                    try {
-                        $titulo = 'Nueva Orden';
-                        $cuerpo = $orden['proveedor'] . "\n" .
-                                $orden['moneda'] . ' ' .
-                                $this->formatearMonto($orden['monto']);
-
-                        $message = CloudMessage::new()
-                            ->withToken($disp->token)
-                            ->withNotification([
-                                'title' => $titulo,
-                                'body'  => $cuerpo,
-                            ])
-                            // Android (opcional, pero recomendable)
-                            ->withAndroidConfig([
-                                'priority' => 'high',
-                            ])
-                            // iOS
-                            ->withApnsConfig([
-                                'headers' => [
-                                    'apns-priority' => '10',
-                                ],
-                                'payload' => [
-                                    'aps' => [
-                                        'sound' => 'default',
-                                    ],
-                                ],
-                            ]);
-
-                        Firebase::messaging()->send($message);
-
-                        $notify["title"]     = $titulo;
-                        $notify["fk_user"]   = $user->id;
-                        $notify["body"]      = $cuerpo;
-                        $notify["fecha_utc"] = now()->utc();
-
-                        $valAlguna = true;
-
-                    } catch (\Throwable $e) {
-                        $error = $e->getMessage();
-
-                        \Log::warning('No se pudo enviar notificación FCM', [
-                            'error'      => $error,
-                            'plataforma' => $disp->plataforma,
-                            'token'      => $disp->token,
-                        ]);
-
-                        if (str_contains($error, 'NotRegistered') || str_contains($error, 'UNREGISTERED')) {
-                            $modelNotify->eliminarDispositivo($disp->id);
-                        }
-                    }
-                }
-
-                if (!empty($notify)) {
-                    $arrNotify[] = $notify;
-                }
-
+                // core guarda la notificacion en la bandeja y envia el push
+                EnviarNotificacion::dispatch($user->id, self::APP, $titulo, $cuerpo);
             }
-            
-            if($valAlguna){
-                if (!empty($arrSave)) {
-                    $modelOc->saveOrderNotified($arrSave);
-                }
-    
-                if (!empty($arrNotify)) {
-                    $modelOc->saveNotify($arrNotify);
-                }
-            }
-            
 
+            $modelOc->saveOrderNotified($arrSave);
         }
-        /*
-
-        */       
 
     }
 
