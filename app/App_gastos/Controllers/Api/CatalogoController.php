@@ -36,7 +36,9 @@ class CatalogoController
                 "tarifa_km" => $result["tarifa_km"],
             ], 200);
         }else{
-            return response()->json($result["message"], 409);
+            return response()->json([
+                "message" => $result["message"],
+            ], 409);
         }
     }
 

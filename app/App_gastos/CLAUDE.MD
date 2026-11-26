@@ -1,3 +1,5 @@
+#TODOS LOS MENSAJES QUE RETORNEN LOS ENDPOINT VAN CON EL MESAGE PUESTO EN LA CLAVE MESSAGE EN EL JSON
+
 ESTADOS DE RENDICIÓN
 
 1. Borrador
@@ -10,6 +12,13 @@ ESTADOS DE RENDICIÓN
 2. Enviada
    - El usuario la envió a revisión.
    - No se pueden agregar, quitar ni editar gastos.
+   - Al enviar se registra fecha_envio y nivel_aprobacion (1 o 2), fijo con el tipo de cambio de ese momento:
+     - Si la política no tiene max_aprobador1: nivel 1.
+     - Si tiene: se suma el monto de los gastos y se pasa a CLP (CLP directo; otra moneda por el
+       último tipo_cambio con fecha <= hoy). Mayor que max_aprobador1: nivel 2; si no, nivel 1.
+     - Sin tipo de cambio para la moneda no se puede enviar.
+     - Nivel 2 se registra aunque la política no tenga fk_aprobador2.
+   - Al corregir (volver a Borrador) nivel_aprobacion queda null y se recalcula al reenviar.
 
 3. Aprobada
    - El revisor la aprobó.
@@ -35,6 +44,35 @@ Reglas de la rendición:
   no se puede crear rendición, agregarle gastos ni editar esos gastos; el usuario los quita
   del borrador (si están en uno), los elimina y los vuelve a ingresar en otra política.
 - Si la política ya no tiene habilitado el tipo del gasto, ese gasto tampoco se puede editar.
+
+
+APROBACIÓN (getAprobaciones)
+
+- Política de la rendición: rendicion.fk_rendidor -> rendidor_politica.fk_politica -> politica.
+- Aprobador: quien tiene hoy la política en ese nivel (nivel 1 -> fk_aprobador1, nivel 2 -> fk_aprobador2).
+  No se filtra por politica.activa. El mantenedor de políticas restringe quién aprueba
+  (que exista fk_aprobador2 si hay máximo, que el aprobador no sea rendidor de la política).
+- Pendientes: estado enviada y el aprobador es el usuario; orden fecha_envio ascendente.
+- Revisadas: fk_aprobador = usuario y estado aprobada, rechazada o pagada, de los últimos 90 días
+  según fecha_revision; orden fecha_revision descendente.
+- fecha_revision: fecha_aprobado si está aprobada o pagada, fecha_rechazo si está rechazada, null si está pendiente.
+- Los gastos van con el mismo formato que getGastos (Gasto::queryGastosBase + formatGasto).
+- getComprobanteAprobacion: el aprobador ve el comprobante de un gasto si la rendición del gasto tiene
+  fk_aprobador = usuario (sin límite de fecha), o si está enviada y él es el aprobador del nivel actual.
+  fk_aprobador solo tiene valor en aprobada, rechazada o pagada (corregirRendicion lo deja en null).
+  Solo lectura; usa Gasto::leerComprobante (el más reciente, solo gastos de monto).
+- aprobarRendicion: solo una rendición enviada, y solo la aprueba el aprobador del nivel actual
+  (una sola aprobación, también en nivel 2: aprueba fk_aprobador2 sin pasar por fk_aprobador1).
+  Si el nivel 2 no tiene fk_aprobador2 nadie puede aprobar: lo resuelve el mantenedor de políticas.
+  No se filtra por politica.activa.
+  Respaldo: el rendidor no puede aprobar su propia rendición (TEMPORALMENTE comentado en el código para pruebas).
+  Pasa a aprobada y registra fk_aprobador y fecha_aprobado; los gastos siguen en_rendicion.
+  Retorna la rendición con el mismo formato que getAprobaciones.
+- rechazarRendicion: mismas reglas de estado y aprobador que aprobarRendicion.
+  motivo_rechazo obligatorio (se guarda sin espacios al inicio ni al final; máximo 500 caracteres).
+  Pasa a rechazada y registra fk_aprobador, fecha_rechazo y motivo_rechazo; los gastos siguen en_rendicion.
+  El rendidor la corrige con corregirRendicion o la elimina con eliminarRendicion.
+  Retorna la rendición con el mismo formato que getAprobaciones.
 
 
 ESTADOS DE GASTO
@@ -175,6 +213,7 @@ CREATE TABLE IF NOT EXISTS rediciones.rendicion
     fecha_rechazo timestamp with time zone,
     fecha_aprobado timestamp with time zone,
     fecha_envio timestamp with time zone,
+    nivel_aprobacion integer,
     PRIMARY KEY (id)
 );
 

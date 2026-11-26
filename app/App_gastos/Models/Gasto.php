@@ -240,28 +240,14 @@ class Gasto extends Model
                 return $dataReturn;
             }
 
-            $comprobante = null;
+            $comprobante = $this->leerComprobante($conn, $gasto->id, $gasto->fk_tipo_gasto);
 
-            if ($gasto->fk_tipo_gasto == self::TIPO_GASTO_MONTO) {
-                $comprobante = $conn->table('rediciones.comprobante')
-                    ->where('fk_gasto', $gasto->id)
-                    ->orderByDesc('fecha')
-                    ->orderByDesc('id')
-                    ->first(['img']);
-            }
-
-            if (!$comprobante) {
+            if ($comprobante === null) {
                 $dataReturn["message"] = "El gasto no tiene comprobante";
                 return $dataReturn;
             }
 
-            // pdo_pgsql entrega bytea como stream; se codifica en php porque encode() de postgres
-            // inserta saltos de linea cada 76 caracteres
-            $img = is_resource($comprobante->img)
-                ? stream_get_contents($comprobante->img)
-                : $comprobante->img;
-
-            $dataReturn["comprobante"] = base64_encode($img);
+            $dataReturn["comprobante"] = $comprobante;
             $dataReturn["val"] = true;
 
         } catch (\Throwable $e) {
@@ -271,6 +257,33 @@ class Gasto extends Model
         }
 
         return $dataReturn;
+    }
+
+    // comprobante del gasto en base64, o null si no tiene; no valida a quien pertenece el gasto: quien la use debe restringirlo
+    // solo los gastos de monto tienen comprobante; si hubiera mas de una fila se entrega la mas reciente
+    public function leerComprobante($conn, $idGasto, $tipoGasto){
+
+        if ($tipoGasto != self::TIPO_GASTO_MONTO) {
+            return null;
+        }
+
+        $comprobante = $conn->table('rediciones.comprobante')
+            ->where('fk_gasto', $idGasto)
+            ->orderByDesc('fecha')
+            ->orderByDesc('id')
+            ->first(['img']);
+
+        if (!$comprobante) {
+            return null;
+        }
+
+        // pdo_pgsql entrega bytea como stream; se codifica en php porque encode() de postgres
+        // inserta saltos de linea cada 76 caracteres
+        $img = is_resource($comprobante->img)
+            ? stream_get_contents($comprobante->img)
+            : $comprobante->img;
+
+        return base64_encode($img);
     }
 
     // $fk_uss es el id de user_system_core
@@ -634,6 +647,15 @@ class Gasto extends Model
     // publico: tambien lo usa Rendicion para entregar los gastos con el mismo formato
     public function queryGastos($conn, $fk_uss){
 
+        return $this->queryGastosBase($conn)
+            ->where('rp.fk_uss', $fk_uss);
+    }
+
+    // misma consulta sin filtrar por usuario
+    // publico: lo usa Aprobacion para los gastos de rendiciones de otros usuarios;
+    // quien la use debe restringirla (ej. por ids de rendicion ya autorizados)
+    public function queryGastosBase($conn){
+
         return $conn->table('rediciones.gasto as g')
             ->join('rediciones.rendidor_politica as rp', 'rp.id', '=', 'g.fk_rendidor')
             ->join('rediciones.politica as p', 'p.id', '=', 'rp.fk_politica')
@@ -641,7 +663,6 @@ class Gasto extends Model
             ->leftJoin('rediciones.cuenta_gasto as c', 'c.id', '=', 'g.fk_cuenta')
             ->leftJoin('rediciones.empresa as e', 'e.id', '=', 'g.fk_empresa')
             ->leftJoin('rediciones.moneda as m', 'm.id', '=', 'g.fk_moneda')
-            ->where('rp.fk_uss', $fk_uss)
             ->orderByDesc('g.fecha_gasto')
             ->orderByDesc('g.id')
             ->select([

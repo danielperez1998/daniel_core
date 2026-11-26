@@ -27,7 +27,9 @@ class GastoController
                 "pagados" => $result["pagados"],
             ], 200);
         }else{
-            return response()->json($result["message"], 409);
+            return response()->json([
+                "message" => $result["message"],
+            ], 409);
         }
     }
 

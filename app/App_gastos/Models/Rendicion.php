@@ -14,6 +14,9 @@ class Rendicion extends Model
     const ESTADO_RENDICION_RECHAZADA = 'rechazada';
     const ESTADO_RENDICION_PAGADA    = 'pagada';
 
+    const NIVEL_APROBACION_1 = 1;
+    const NIVEL_APROBACION_2 = 2;
+
     const DIAS_PAGADAS = 90;
 
     // $fk_uss es el id de user_system_core
@@ -355,6 +358,7 @@ class Rendicion extends Model
     // $datos ya viene validado en formato por el controlador; aqui se validan las reglas de negocio
     // envia a revision una rendicion en borrador; los gastos no cambian (siguen en_rendicion)
     // no asigna aprobador: fk_aprobador indica quien la aprobo y se llena al aprobar
+    // registra nivel_aprobacion segun el total en CLP al momento del envio (ver calcularNivelAprobacion)
     public function enviarRendicion($fk_uss, $datos){
 
         $dataReturn = [
@@ -381,6 +385,7 @@ class Rendicion extends Model
                     ->lock('for update of r')
                     ->first([
                         'r.id', 'r.estado', 'r.fk_rendidor', 'r.descripcion', 'rp.activo', 'p.activa',
+                        'p.max_aprobador1',
                     ]);
 
                 if (!$rendicion) {
@@ -423,15 +428,23 @@ class Rendicion extends Model
                     return "Todos los gastos deben tener la misma empresa y moneda";
                 }
 
+                $nivel = $this->calcularNivelAprobacion($conn, $rendicion->max_aprobador1, $gastos);
+
+                if ($nivel === null) {
+                    return "No hay tipo de cambio para la moneda de la rendición";
+                }
+
                 // se limpian los datos de un rechazo anterior; la fecha de la rendicion no cambia
                 // fecha_envio guarda el ultimo envio (se sobrescribe al reenviar tras un rechazo)
+                // nivel_aprobacion queda fijo con el tipo de cambio del momento del envio
                 $conn->table('rediciones.rendicion')
                     ->where('id', $idRendicion)
                     ->update([
-                        'estado'         => self::ESTADO_RENDICION_ENVIADA,
-                        'fecha_envio'    => now(),
-                        'motivo_rechazo' => null,
-                        'fecha_rechazo'  => null,
+                        'estado'           => self::ESTADO_RENDICION_ENVIADA,
+                        'fecha_envio'      => now(),
+                        'nivel_aprobacion' => $nivel,
+                        'motivo_rechazo'   => null,
+                        'fecha_rechazo'    => null,
                     ]);
 
                 return null;
@@ -500,11 +513,13 @@ class Rendicion extends Model
                 }
 
                 // un borrador no tiene aprobador; fk_aprobador indica quien la aprobo
+                // tampoco tiene nivel de aprobacion: se recalcula al volver a enviar
                 $conn->table('rediciones.rendicion')
                     ->where('id', $idRendicion)
                     ->update([
-                        'estado'       => self::ESTADO_RENDICION_BORRADOR,
-                        'fk_aprobador' => null,
+                        'estado'           => self::ESTADO_RENDICION_BORRADOR,
+                        'fk_aprobador'     => null,
+                        'nivel_aprobacion' => null,
                     ]);
 
                 return null;
@@ -712,6 +727,43 @@ class Rendicion extends Model
             ->get()
             ->groupBy('id_rendicion')
             ->map(fn ($lista) => $lista->map(fn ($g) => $modelGasto->formatGasto($g))->values()->all());
+    }
+
+    // nivel 1 si la politica no tiene maximo o el total en CLP no lo supera; nivel 2 si lo supera
+    // $gastos ya viene validado: todos con la misma moneda y al menos uno
+    // moneda distinta de CLP: se usa el ultimo tipo de cambio con fecha <= hoy
+    // retorna null si no hay tipo de cambio para la moneda
+    private function calcularNivelAprobacion($conn, $maxAprobador1, $gastos){
+
+        if ($maxAprobador1 === null) {
+            return self::NIVEL_APROBACION_1;
+        }
+
+        // monto tiene 2 decimales: se redondea a 2 para eliminar ruido de punto flotante
+        $total = round($gastos->sum(fn ($g) => (float) $g->monto), 2);
+
+        $fkMoneda = (int) $gastos->first()->fk_moneda;
+
+        if ($fkMoneda === Gasto::MONEDA_CLP) {
+            $totalClp = $total;
+        } else {
+            $tipoCambio = $conn->table('rediciones.tipo_cambio')
+                ->where('fk_moneda', $fkMoneda)
+                ->whereDate('fecha', '<=', now()->toDateString())
+                ->orderByDesc('fecha')
+                ->orderByDesc('id')
+                ->first(['valor_clp']);
+
+            if (!$tipoCambio) {
+                return null;
+            }
+
+            $totalClp = round($total * (int) $tipoCambio->valor_clp, 2);
+        }
+
+        return $totalClp > (int) $maxAprobador1
+            ? self::NIVEL_APROBACION_2
+            : self::NIVEL_APROBACION_1;
     }
 
     private function formatRendicion($r, $gastos){
