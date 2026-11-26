@@ -30,7 +30,7 @@ Route::middleware(['auth:sanctum', 'Action:4'])->group(function () { // rendicio
 });
 
 use App\App_gastos\Controllers\Api\AprobacionController;
-Route::middleware(['auth:sanctum', 'Action:4'])->group(function () { // aprobacion de rendiciones app
+Route::middleware(['auth:sanctum', 'Action:5'])->group(function () { // aprobacion de rendiciones app
     Route::post('getAprobaciones', [AprobacionController::class, 'getAprobaciones']);
     Route::post('getComprobanteAprobacion', [AprobacionController::class, 'getComprobanteAprobacion']);
     Route::post('aprobarRendicion', [AprobacionController::class, 'aprobarRendicion']);
