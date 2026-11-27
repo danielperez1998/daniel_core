@@ -7,7 +7,7 @@ use Illuminate\Foundation\Queue\Queueable;
 
 
 use App\App_ordenes\Models\Oc;
-use App\Core\Jobs\EnviarNotificacion;
+use App\Core\Models\Notificacion;
 
 
 class SendPendingOrders implements ShouldQueue
@@ -36,6 +36,7 @@ class SendPendingOrders implements ShouldQueue
         $orders = $this->data['orders'];
 
         $modelOc = new Oc();
+        $modelNotificacion = new Notificacion();
 
         $orders = $modelOc->getOrdersNotNotified(
             $orders,
@@ -44,25 +45,26 @@ class SendPendingOrders implements ShouldQueue
 
         if(count($orders) > 0){
 
-            $arrSave = [];
-
             foreach($orders as $orden){
 
-                $arrSave []= [
+                // se registra primero la orden notificada; si ya existia (otro job se adelanto) no se notifica
+                $insertada = $modelOc->saveOrderNotified([
                     "id_oc" => $orden["id"],
                     "fk_user" => $user->id,
-                ];
+                ]);
+
+                if($insertada === 0){
+                    continue;
+                }
 
                 $titulo = 'Nueva Orden';
                 $cuerpo = $orden['proveedor'] . "\n" .
                         $orden['moneda'] . ' ' .
                         $this->formatearMonto($orden['monto']);
 
-                // core guarda la notificacion en la bandeja y envia el push
-                EnviarNotificacion::dispatch($user->id, self::APP, $titulo, $cuerpo);
+                // core registra la notificacion y se encarga de enviarla
+                $modelNotificacion->registrar($user->id, self::APP, $titulo, $cuerpo, []);
             }
-
-            $modelOc->saveOrderNotified($arrSave);
         }
 
     }

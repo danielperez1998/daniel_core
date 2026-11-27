@@ -11,9 +11,10 @@ use PDO;
 class Oc extends Model
 {
 
+    // devuelve cuantas filas inserto (0 si ya existian)
     public function saveOrderNotified($arrSave){
-        DB::table('ordenes_notificadas')
-            ->insert($arrSave);
+        return DB::table('ordenes_notificadas')
+            ->insertOrIgnore($arrSave);
     }
 
     public function getOrdersNotNotified($orders, $fk_user){

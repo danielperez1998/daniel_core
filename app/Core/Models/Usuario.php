@@ -220,6 +220,14 @@ class Usuario extends Authenticatable
                 ->where('user_id', $id)
                 ->delete();
 
+            // primero los dispositivos, la FK no permite borrar tokens con dispositivos ligados
+            $disp = config('danielCore.tables.dispositivos');
+            $connPg->table($disp)
+                ->whereIn('fk_sanctum_token', function ($q) use ($sanctum, $id) {
+                    $q->select('id')->from($sanctum)->where('tokenable_id', $id);
+                })
+                ->delete();
+
             $connPg->table($sanctum)
                 ->where('tokenable_id', $id)
                 ->delete();
@@ -331,6 +339,15 @@ class Usuario extends Authenticatable
 
                 $connPg->table($sessions)
                     ->where('user_id', $data["userId"])
+                    ->delete();
+
+                // primero los dispositivos, la FK no permite borrar tokens con dispositivos ligados
+                $disp = config('danielCore.tables.dispositivos');
+                $userId = $data["userId"];
+                $connPg->table($disp)
+                    ->whereIn('fk_sanctum_token', function ($q) use ($sanctum, $userId) {
+                        $q->select('id')->from($sanctum)->where('tokenable_id', $userId);
+                    })
                     ->delete();
 
                 $connPg->table($sanctum)

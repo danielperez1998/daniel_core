@@ -4,6 +4,7 @@ namespace App\Core\Controllers\Api;
 
 
 use Illuminate\Support\Facades\Auth;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\RateLimiter;
 use Illuminate\Http\Request;
 use App\Core\Models\Usuario;
@@ -30,7 +31,8 @@ class LoginController
         }
 
         $user = Auth::user();
-        $registroResult = $modelNotificacion->registrarTokenDispositivo($user->id,$data["tokenDispositivo"],$data["plataforma"],$app->id);
+        $sanctumTokenId = $request->user()->currentAccessToken()->id;
+        $registroResult = $modelNotificacion->registrarTokenDispositivo($user->id,$data["tokenDispositivo"],$data["plataforma"],$app->id,$sanctumTokenId);
 
         if($registroResult["val"]){
             return response()->json([
@@ -48,14 +50,31 @@ class LoginController
         $user = $request->user();
         $tokenActual = $user->currentAccessToken();
 
-        $accessToken = $user->createToken(
-            'mobile-app',
-            ['*'],
-            now()->addDays(14)
-        );
+        $modelUsuario = new Usuario();
+        $modelNotificacion = new Notificacion();
 
-        // El token anterior deja de servir
-        $tokenActual->delete();
+        // todo junto: si algo falla no queda un token nuevo suelto y el viejo sigue sirviendo
+        $accessToken = DB::connection('pgsql')->transaction(function () use ($user, $tokenActual, $modelUsuario, $modelNotificacion) {
+
+            $accessToken = $user->createToken(
+                'mobile-app',
+                ['*'],
+                now()->addDays(14)
+            );
+
+            $idNuevo = $accessToken->accessToken->id;
+
+            // el token nuevo hereda las acciones cargadas en el login
+            $modelUsuario->sanctumSetSessionData($idNuevo, json_decode($tokenActual->session_data, true));
+
+            // primero los dispositivos, la FK no permite borrar el token con dispositivos ligados
+            $modelNotificacion->reasignarDispositivosSanctumToken($tokenActual->id, $idNuevo);
+
+            // El token anterior deja de servir
+            $tokenActual->delete();
+
+            return $accessToken;
+        });
 
         return response()->json([
             'message' => 'token renovado',
@@ -150,20 +169,13 @@ class LoginController
 
     public function logoutApp(Request $request){
 
-        $request->validate([
-            'fmcToken' => ['required', 'string'],
-        ]);
+        $tokenActual = $request->user()->currentAccessToken();
 
-        $user = Auth::user();
-        /** @var \App\Models\DanielCore\Usuario $user */
-
-
-        $data = $request->json()->all();
-
+        // primero los dispositivos, la FK no permite borrar el token con dispositivos ligados
         $modelNotificacion = new Notificacion();
-        $modelNotificacion->deleteFmcToken($data["fmcToken"],$user->id);
+        $modelNotificacion->deleteDispositivosBySanctumToken($tokenActual->id);
 
-        $request->user()->currentAccessToken()->delete();
+        $tokenActual->delete();
 
         return response()->json([
             'message' => 'sesion cerrada',

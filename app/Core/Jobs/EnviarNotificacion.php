@@ -10,17 +10,15 @@ use App\Core\Models\Notificacion;
 use Kreait\Firebase\Messaging\CloudMessage;
 use Kreait\Laravel\Firebase\Facades\Firebase;
 
-// Los modulos despachan este job indicando a que app debe llegar la notificacion.
-// Core la guarda en la bandeja del usuario y envia el push a sus dispositivos de esa app.
+// Envia una notificacion ya registrada en la tabla (ver Notificacion::registrar).
+// Los modulos no despachan este job directamente: registran la notificacion y Core la envia.
+// Al terminar el proceso se marca fecha_enviada, haya o no dispositivos y aunque algun envio falle.
 class EnviarNotificacion implements ShouldQueue
 {
     use Queueable;
 
     public function __construct(
-        public int $fk_user,
-        public string $codigoApp,
-        public string $titulo,
-        public string $cuerpo,
+        public int $idNotificacion,
     ) {
     }
 
@@ -28,27 +26,33 @@ class EnviarNotificacion implements ShouldQueue
     {
         $modelNotificacion = new Notificacion();
 
-        $app = $modelNotificacion->getAppByCodigo($this->codigoApp);
-        if(!$app){
-            \Log::warning('EnviarNotificacion: app no valida', [
-                'app'     => $this->codigoApp,
-                'fk_user' => $this->fk_user,
+        $notificacion = $modelNotificacion->getNotificacionById($this->idNotificacion);
+        if(!$notificacion){
+            \Log::warning('EnviarNotificacion: notificacion no existe', [
+                'id' => $this->idNotificacion,
             ]);
             return;
         }
 
-        $modelNotificacion->guardar($this->fk_user, $app->id, $this->titulo, $this->cuerpo);
+        // ya procesada
+        if($notificacion->fecha_enviada !== null){
+            return;
+        }
 
-        $dispositivos = $modelNotificacion->getDispositivos($this->fk_user, $app->id);
+        $data = json_decode($notificacion->data ?? '{}', true) ?: [];
+
+        $dispositivos = $modelNotificacion->getDispositivos($notificacion->fk_user, $notificacion->fk_app);
 
         foreach ($dispositivos as $disp) {
             try {
                 $message = CloudMessage::new()
                     ->withToken($disp->token)
                     ->withNotification([
-                        'title' => $this->titulo,
-                        'body'  => $this->cuerpo,
+                        'title' => $notificacion->title,
+                        'body'  => $notificacion->body,
                     ])
+                    // se envia siempre, aunque este vacia
+                    ->withData($data)
                     // Android
                     ->withAndroidConfig([
                         'priority' => 'high',
@@ -71,9 +75,9 @@ class EnviarNotificacion implements ShouldQueue
                 $error = $e->getMessage();
 
                 \Log::warning('No se pudo enviar notificación FCM', [
-                    'error'      => $error,
-                    'app'        => $this->codigoApp,
-                    'token'      => $disp->token,
+                    'error'        => $error,
+                    'notificacion' => $this->idNotificacion,
+                    'token'        => $disp->token,
                 ]);
 
                 if (str_contains($error, 'NotRegistered') || str_contains($error, 'UNREGISTERED')) {
@@ -81,5 +85,7 @@ class EnviarNotificacion implements ShouldQueue
                 }
             }
         }
+
+        $modelNotificacion->marcarEnviada($this->idNotificacion);
     }
 }
