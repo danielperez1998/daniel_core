@@ -171,4 +171,27 @@ class Notificacion extends Model
             ->values();
     }
 
+    // marca como leida una notificacion del usuario en la app indicada
+    // devuelve false si la notificacion no existe o no le pertenece; si ya estaba leida conserva la primera fecha
+    public function marcarLeida($id,$fk_user,$fk_app){
+        $notif = config('danielCore.tables.notificaciones');
+
+        $existe = DB::table("$notif")
+            ->where("$notif.id",$id)
+            ->where("$notif.fk_user",$fk_user)
+            ->where("$notif.fk_app",$fk_app)
+            ->exists();
+
+        if(!$existe){
+            return false;
+        }
+
+        DB::table("$notif")
+            ->where("$notif.id",$id)
+            ->whereNull("$notif.fecha_leida")
+            ->update(["fecha_leida" => DB::raw('NOW()')]);
+
+        return true;
+    }
+
 }

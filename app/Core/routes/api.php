@@ -14,4 +14,5 @@ Route::middleware(['auth:sanctum'])->group(function () { // inventario app
 use App\Core\Controllers\Api\NotificacionController;
 Route::middleware(['auth:sanctum'])->group(function () { // bandeja de notificaciones por app
     Route::post('getNotificaciones', [NotificacionController::class, 'getNotificaciones']);
+    Route::post('marcarNotificacionLeida', [NotificacionController::class, 'marcarNotificacionLeida']);
 });
