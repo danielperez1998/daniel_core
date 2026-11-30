@@ -207,6 +207,9 @@ class Aprobacion extends Model
                 return $dataReturn;
             }
 
+            // fuera de la transaccion: solo se notifica si la aprobacion quedo guardada
+            (new NotificacionGasto)->rendicionAprobada($idRendicion);
+
             $rendicion = $this->queryAprobaciones($conn)
                 ->where('r.id', $idRendicion)
                 ->first();
@@ -296,6 +299,9 @@ class Aprobacion extends Model
                 $dataReturn["message"] = $error;
                 return $dataReturn;
             }
+
+            // fuera de la transaccion: solo se notifica si el rechazo quedo guardado
+            (new NotificacionGasto)->rendicionRechazada($idRendicion);
 
             $rendicion = $this->queryAprobaciones($conn)
                 ->where('r.id', $idRendicion)

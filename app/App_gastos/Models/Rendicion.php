@@ -455,6 +455,9 @@ class Rendicion extends Model
                 return $dataReturn;
             }
 
+            // fuera de la transaccion: solo se notifica si el envio quedo guardado
+            (new NotificacionGasto)->rendicionEnviada($idRendicion);
+
             $rendicion = $this->queryRendiciones($conn, $fk_uss)
                 ->where('r.id', $idRendicion)
                 ->first();
