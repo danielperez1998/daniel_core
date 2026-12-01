@@ -63,7 +63,7 @@ class SendPendingOrders implements ShouldQueue
                         $this->formatearMonto($orden['monto']);
 
                 // core registra la notificacion y se encarga de enviarla
-                $modelNotificacion->registrar($user->id, self::APP, $titulo, $cuerpo, []);
+                $modelNotificacion->registrar($user->id, self::APP, $titulo, $cuerpo, ["tipo" => "new_orden", "id_oc" => (string) $orden["id"] ]);
             }
         }
 

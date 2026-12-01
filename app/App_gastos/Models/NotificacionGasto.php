@@ -42,7 +42,7 @@ class NotificacionGasto extends Model
 
             $cuerpo = $r->rendidor_nombre . "\n" . $this->getTotal($idRendicion);
 
-            (new Notificacion)->registrar((int) $aprobador, self::APP, 'Nueva rendición por aprobar', $cuerpo, []);
+            (new Notificacion)->registrar((int) $aprobador, self::APP, 'Nueva rendición por aprobar', $cuerpo, ["tipo" => "new_aprobar", "id_rendicion" => (string) $idRendicion]);
 
         } catch (\Throwable $e) {
             Log::warning('NotificacionGasto::rendicionEnviada: '.$e->getMessage(), ['id_rendicion' => $idRendicion]);
@@ -59,7 +59,7 @@ class NotificacionGasto extends Model
 
             $cuerpo = $r->descripcion . "\n" . $this->getTotal($idRendicion);
 
-            (new Notificacion)->registrar((int) $r->fk_rendidor_uss, self::APP, 'Rendición aprobada', $cuerpo, []);
+            (new Notificacion)->registrar((int) $r->fk_rendidor_uss, self::APP, 'Rendición aprobada', $cuerpo, ["tipo" => "rendicion_aprobada", "id_rendicion" => (string) $idRendicion]);
 
         } catch (\Throwable $e) {
             Log::warning('NotificacionGasto::rendicionAprobada: '.$e->getMessage(), ['id_rendicion' => $idRendicion]);
@@ -81,7 +81,7 @@ class NotificacionGasto extends Model
 
             $cuerpo = $r->descripcion . "\n" . 'Motivo: ' . $motivo;
 
-            (new Notificacion)->registrar((int) $r->fk_rendidor_uss, self::APP, 'Rendición rechazada', $cuerpo, []);
+            (new Notificacion)->registrar((int) $r->fk_rendidor_uss, self::APP, 'Rendición rechazada', $cuerpo, ["tipo" => "rendicion_rechazada", "id_rendicion" => (string) $idRendicion]);
 
         } catch (\Throwable $e) {
             Log::warning('NotificacionGasto::rendicionRechazada: '.$e->getMessage(), ['id_rendicion' => $idRendicion]);
