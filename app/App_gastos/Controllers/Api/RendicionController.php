@@ -23,12 +23,48 @@ class RendicionController
         if($result["val"]){
             return response()->json([
                 "activas" => $result["activas"],
-                "pagadas" => $result["pagadas"],
             ], 200);
         }else{
             return response()->json([
                 "message" => $result["message"],
             ], 409);
+        }
+    }
+
+    // historial de rendiciones pagadas paginado por cursor (scroll infinito)
+    public function getRendicionesPagadas(Request $request){
+
+        $user = Auth::user();
+        /** @var \App\Core\Models\Usuario $user */
+
+        $validator = Validator::make($request->all(), [
+            'cursor' => 'nullable|string',
+            'limite' => 'nullable|integer|min:1|max:'.Rendicion::MAX_POR_PAGINA,
+        ], [
+            'cursor.string'  => 'El cursor no es válido',
+            'limite.integer' => 'El límite debe estar entre 1 y '.Rendicion::MAX_POR_PAGINA,
+            'limite.min'     => 'El límite debe estar entre 1 y '.Rendicion::MAX_POR_PAGINA,
+            'limite.max'     => 'El límite debe estar entre 1 y '.Rendicion::MAX_POR_PAGINA,
+        ]);
+
+        if($validator->fails()){
+            return response()->json([
+                "message" => $validator->errors()->first(),
+            ], 422);
+        }
+
+        $modelRendicion = new Rendicion;
+        $result = $modelRendicion->getRendicionesPagadas($user->id, $validator->validated());
+
+        if($result["val"]){
+            return response()->json([
+                "rendiciones" => $result["rendiciones"],
+                "next_cursor" => $result["next_cursor"],
+            ], 200);
+        }else{
+            return response()->json([
+                "message" => $result["message"],
+            ], $result["status"]);
         }
     }
 

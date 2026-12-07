@@ -18,7 +18,8 @@ class NotificacionGasto extends Model
 
     private const MAX_MOTIVO = 100;
 
-    // al aprobador del nivel de la rendicion (nivel 1 -> fk_aprobador1, nivel 2 -> fk_aprobador2)
+    // al aprobador al que le toca: menor orden sin resolver en rendicion_aprobador
+    // se usa al enviar (el primero) y tras una aprobacion intermedia (el siguiente)
     public function rendicionEnviada($idRendicion){
         try {
             $r = $this->getRendicion($idRendicion);
@@ -26,16 +27,16 @@ class NotificacionGasto extends Model
                 return;
             }
 
-            $aprobador = match ((int) $r->nivel_aprobacion) {
-                Rendicion::NIVEL_APROBACION_1 => $r->fk_aprobador1,
-                Rendicion::NIVEL_APROBACION_2 => $r->fk_aprobador2,
-                default => null,
-            };
+            $aprobador = DB::connection("pgsql")
+                ->table('rediciones.rendicion_aprobador')
+                ->where('fk_rendicion', $idRendicion)
+                ->whereNull('aprobado')
+                ->orderBy('orden')
+                ->value('fk_uss');
 
             if ($aprobador === null) {
-                Log::warning('NotificacionGasto::rendicionEnviada: la rendicion no tiene aprobador para su nivel', [
-                    'id_rendicion'     => $idRendicion,
-                    'nivel_aprobacion' => $r->nivel_aprobacion,
+                Log::warning('NotificacionGasto::rendicionEnviada: la rendicion no tiene aprobadores pendientes', [
+                    'id_rendicion' => $idRendicion,
                 ]);
                 return;
             }
@@ -95,17 +96,13 @@ class NotificacionGasto extends Model
         return DB::connection("pgsql")
             ->table('rediciones.rendicion as r')
             ->join('rediciones.rendidor_politica as rp', 'rp.id', '=', 'r.fk_rendidor')
-            ->join('rediciones.politica as p', 'p.id', '=', 'rp.fk_politica')
             ->join("$users as u", 'u.id', '=', 'rp.fk_uss')
             ->where('r.id', $idRendicion)
             ->first([
                 'r.id',
                 'r.descripcion',
                 'r.motivo_rechazo',
-                'r.nivel_aprobacion',
                 'rp.fk_uss as fk_rendidor_uss',
-                'p.fk_aprobador1',
-                'p.fk_aprobador2',
                 'u.nombre as rendidor_nombre',
             ]);
     }

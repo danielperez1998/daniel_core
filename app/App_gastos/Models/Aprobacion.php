@@ -6,9 +6,12 @@ use Illuminate\Database\Eloquent\Model;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
 
+use App\App_gastos\Service\CursorService;
+
 class Aprobacion extends Model
 {
-    const DIAS_REVISADAS = 90;
+    // tamano maximo de pagina del historial (getAprobacionesRevisadas)
+    const MAX_POR_PAGINA = 20;
 
     // fecha de revision: fecha_rechazo si esta rechazada; fecha_aprobado si esta aprobada o pagada; null si esta enviada
     const SQL_FECHA_REVISION = "case when r.estado = '".Rendicion::ESTADO_RENDICION_RECHAZADA."' then r.fecha_rechazo"
@@ -16,8 +19,9 @@ class Aprobacion extends Model
         ." else null end";
 
     // $fk_uss es el id de user_system_core (el aprobador)
-    // pendientes: enviadas cuyo aprobador hoy (segun nivel_aprobacion y la politica) es el usuario
-    // revisadas: aprobadas, rechazadas o pagadas que reviso el usuario (fk_aprobador) en los ultimos DIAS_REVISADAS dias
+    // la aprobacion es secuencial segun rendicion_aprobador (copia del flujo al enviar)
+    // pendientes: enviadas donde le toca al usuario (su fila sin resolver es la de menor orden sin resolver)
+    // las en proceso y las revisadas (historial) van juntas en getAprobacionesRevisadas
     // no se filtra por politica activa
     public function getAprobaciones($fk_uss){
 
@@ -25,7 +29,6 @@ class Aprobacion extends Model
             "val" => false,
             "message" => "",
             "pendientes" => [],
-            "revisadas" => [],
         ];
 
         try {
@@ -33,39 +36,34 @@ class Aprobacion extends Model
 
             $pendientes = $this->queryAprobaciones($conn)
                 ->where('r.estado', Rendicion::ESTADO_RENDICION_ENVIADA)
-                ->where(function ($q) use ($fk_uss) {
-                    $q->where(function ($q1) use ($fk_uss) {
-                        $q1->where('r.nivel_aprobacion', Rendicion::NIVEL_APROBACION_1)
-                            ->where('p.fk_aprobador1', $fk_uss);
-                    })->orWhere(function ($q2) use ($fk_uss) {
-                        $q2->where('r.nivel_aprobacion', Rendicion::NIVEL_APROBACION_2)
-                            ->where('p.fk_aprobador2', $fk_uss);
-                    });
+                ->whereExists(function ($q) use ($fk_uss) {
+                    $q->select(DB::raw(1))
+                        ->from('rediciones.rendicion_aprobador as ra')
+                        ->whereColumn('ra.fk_rendicion', 'r.id')
+                        ->where('ra.fk_uss', $fk_uss)
+                        ->whereNull('ra.aprobado')
+                        // no hay un aprobador anterior sin resolver
+                        ->whereNotExists(function ($q2) {
+                            $q2->select(DB::raw(1))
+                                ->from('rediciones.rendicion_aprobador as ra2')
+                                ->whereColumn('ra2.fk_rendicion', 'ra.fk_rendicion')
+                                ->whereNull('ra2.aprobado')
+                                ->whereColumn('ra2.orden', '<', 'ra.orden');
+                        });
                 })
                 ->orderBy('r.fecha_envio')
                 ->orderBy('r.id')
                 ->get();
 
-            $revisadas = $this->queryAprobaciones($conn)
-                ->where('r.fk_aprobador', $fk_uss)
-                ->whereIn('r.estado', [
-                    Rendicion::ESTADO_RENDICION_APROBADA,
-                    Rendicion::ESTADO_RENDICION_RECHAZADA,
-                    Rendicion::ESTADO_RENDICION_PAGADA,
-                ])
-                ->whereRaw('('.self::SQL_FECHA_REVISION.') >= ?', [now()->subDays(self::DIAS_REVISADAS)])
-                ->orderByRaw('('.self::SQL_FECHA_REVISION.') desc')
-                ->orderByDesc('r.id')
-                ->get();
-
             // gastos de todas las rendiciones en una sola consulta, agrupados por rendicion
-            $gastos = $this->getGastosPorRendicion(
-                $conn,
-                $pendientes->pluck('id')->merge($revisadas->pluck('id'))->unique()->values()->all()
-            );
+            $gastos = $this->getGastosPorRendicion($conn, $pendientes->pluck('id')->all());
 
-            $dataReturn["pendientes"] = $pendientes->map(fn ($r) => $this->formatAprobacion($r, $gastos))->values()->all();
-            $dataReturn["revisadas"] = $revisadas->map(fn ($r) => $this->formatAprobacion($r, $gastos))->values()->all();
+            // copia del flujo de cada rendicion (rendicion_aprobador) ordenada por orden
+            $aprobadores = $this->getAprobadoresPorRendicion($conn, $pendientes->pluck('id')->all());
+
+            $dataReturn["pendientes"] = $pendientes->map(fn ($r) => $this->formatAprobacion($r, $gastos) + [
+                "aprobadores" => $aprobadores->get($r->id, []),
+            ])->values()->all();
             $dataReturn["val"] = true;
 
         } catch (\Throwable $e) {
@@ -77,9 +75,92 @@ class Aprobacion extends Model
     }
 
     // $fk_uss es el id de user_system_core (el aprobador)
-    // puede ver el comprobante si la rendicion del gasto la reviso el usuario (fk_aprobador; sin limite de fecha),
-    // o si esta enviada y el usuario es hoy el aprobador del nivel actual segun la politica
-    // fk_aprobador solo tiene valor en aprobadas, rechazadas o pagadas: corregirRendicion lo deja en null
+    // $datos ya viene validado en formato por el controlador (cursor y limite opcionales)
+    // en proceso + historial: enviadas, aprobadas, rechazadas o pagadas donde el usuario resolvio su paso (aprobado no null)
+    // (una enviada con su paso resuelto es una en proceso: el usuario aprobo y faltan otros aprobadores)
+    // paginado por cursor (scroll infinito); orden fecha_resolucion (la del paso del usuario) desc, id desc;
+    // next_cursor null si no hay mas
+    // no se filtra por politica activa
+    public function getAprobacionesRevisadas($fk_uss, $datos){
+
+        $dataReturn = [
+            "val" => false,
+            "message" => "",
+            "status" => 422,
+            "rendiciones" => [],
+            "next_cursor" => null,
+        ];
+
+        try {
+            $limite = (int) ($datos['limite'] ?? self::MAX_POR_PAGINA);
+
+            $cursor = null;
+            if (!empty($datos['cursor'])) {
+                $cursor = CursorService::decode($datos['cursor']);
+                if ($cursor === null) {
+                    $dataReturn["message"] = "El cursor no es válido";
+                    return $dataReturn;
+                }
+            }
+
+            $conn = DB::connection("pgsql");
+
+            // fila del usuario en la copia del flujo; su fecha_resolucion define el orden
+            $query = $this->queryAprobaciones($conn)
+                ->join('rediciones.rendicion_aprobador as ra', function ($join) use ($fk_uss) {
+                    $join->on('ra.fk_rendicion', '=', 'r.id')
+                        ->where('ra.fk_uss', '=', $fk_uss)
+                        ->whereNotNull('ra.aprobado');
+                })
+                ->addSelect('ra.fecha_resolucion')
+                ->whereIn('r.estado', [
+                    Rendicion::ESTADO_RENDICION_ENVIADA,
+                    Rendicion::ESTADO_RENDICION_APROBADA,
+                    Rendicion::ESTADO_RENDICION_RECHAZADA,
+                    Rendicion::ESTADO_RENDICION_PAGADA,
+                ])
+                ->orderByDesc('ra.fecha_resolucion')
+                ->orderByDesc('r.id');
+
+            if ($cursor !== null) {
+                $query->whereRaw('(ra.fecha_resolucion, r.id) < (?::timestamptz, ?)', [$cursor['f'], $cursor['id']]);
+            }
+
+            // se pide una fila de mas para saber si hay otra pagina
+            $filas = $query->limit($limite + 1)->get();
+            $hayMas = $filas->count() > $limite;
+            $filas = $filas->take($limite);
+
+            if ($hayMas) {
+                $ultimo = $filas->last();
+                $dataReturn["next_cursor"] = CursorService::encode($ultimo->fecha_resolucion, $ultimo->id);
+            }
+
+            // gastos de las rendiciones de la pagina en una sola consulta
+            $gastos = $this->getGastosPorRendicion($conn, $filas->pluck('id')->all());
+
+            // copia del flujo de cada rendicion (rendicion_aprobador) ordenada por orden
+            $aprobadores = $this->getAprobadoresPorRendicion($conn, $filas->pluck('id')->all());
+
+            // mismo formato que getAprobaciones + fecha_resolucion del paso del usuario
+            $dataReturn["rendiciones"] = $filas->map(fn ($r) => $this->formatAprobacion($r, $gastos) + [
+                "fecha_resolucion" => $r->fecha_resolucion,
+                "aprobadores" => $aprobadores->get($r->id, []),
+            ])->values()->all();
+            $dataReturn["val"] = true;
+
+        } catch (\Throwable $e) {
+            Log::error('getAprobacionesRevisadas: '.$e->getMessage());
+            $dataReturn["status"] = 500;
+            $dataReturn["message"] = "No fue posible obtener las rendiciones revisadas";
+        }
+
+        return $dataReturn;
+    }
+
+    // $fk_uss es el id de user_system_core (el aprobador)
+    // puede ver el comprobante si participa en la aprobacion de la rendicion del gasto
+    // (tiene una fila en rendicion_aprobador; no importa el orden, si ya resolvio ni el estado)
     public function getComprobanteAprobacion($fk_uss, $idGasto){
 
         $dataReturn = [
@@ -94,17 +175,11 @@ class Aprobacion extends Model
 
             $gasto = $conn->table('rediciones.gasto as g')
                 ->join('rediciones.rendicion as r', 'r.id', '=', 'g.fk_rendicion')
-                ->join('rediciones.rendidor_politica as rp', 'rp.id', '=', 'r.fk_rendidor')
-                ->join('rediciones.politica as p', 'p.id', '=', 'rp.fk_politica')
                 ->where('g.id', $idGasto)
                 ->first([
                     'g.id',
                     'g.fk_tipo_gasto',
-                    'r.estado',
-                    'r.fk_aprobador',
-                    'r.nivel_aprobacion',
-                    'p.fk_aprobador1',
-                    'p.fk_aprobador2',
+                    'r.id as id_rendicion',
                 ]);
 
             if (!$gasto) {
@@ -112,7 +187,12 @@ class Aprobacion extends Model
                 return $dataReturn;
             }
 
-            if (!$this->puedeVerRendicion($fk_uss, $gasto)) {
+            $participa = $conn->table('rediciones.rendicion_aprobador')
+                ->where('fk_rendicion', $gasto->id_rendicion)
+                ->where('fk_uss', $fk_uss)
+                ->exists();
+
+            if (!$participa) {
                 $dataReturn["message"] = "No tiene permiso para ver este comprobante";
                 return $dataReturn;
             }
@@ -138,8 +218,10 @@ class Aprobacion extends Model
 
     // $fk_uss es el id de user_system_core (el aprobador)
     // $datos ya viene validado en formato por el controlador; aqui se validan las reglas de negocio
-    // aprueba una rendicion enviada; solo la aprueba el aprobador del nivel actual (una sola aprobacion, tambien en nivel 2)
-    // registra fk_aprobador y fecha_aprobado; los gastos no cambian (siguen en_rendicion hasta el pago)
+    // aprueba el paso del usuario en una rendicion enviada; la aprobacion es secuencial segun rendicion_aprobador
+    // solo aprueba el aprobador al que le toca (menor orden con aprobado null); su fila queda aprobado true y fecha_resolucion
+    // si era el ultimo, la rendicion pasa a aprobada con fecha_aprobado; si no, sigue enviada y se notifica al siguiente
+    // los gastos no cambian (siguen en_rendicion hasta el pago)
     // no se filtra por politica activa (igual que getAprobaciones)
     public function aprobarRendicion($fk_uss, $datos){
 
@@ -155,22 +237,21 @@ class Aprobacion extends Model
 
             $idRendicion = (int) $datos['id_rendicion'];
 
+            // indica si con esta aprobacion la rendicion quedo aprobada (era el ultimo aprobador)
+            $final = false;
+
             // la transaccion retorna null si todo salio bien, o un string con el mensaje de error de negocio
-            $error = $conn->transaction(function () use ($conn, $fk_uss, $idRendicion) {
+            $error = $conn->transaction(function () use ($conn, $fk_uss, $idRendicion, &$final) {
 
                 // se bloquea solo la fila de la rendicion para que no se apruebe o rechace a la vez desde otro dispositivo
                 $rendicion = $conn->table('rediciones.rendicion as r')
                     ->join('rediciones.rendidor_politica as rp', 'rp.id', '=', 'r.fk_rendidor')
-                    ->join('rediciones.politica as p', 'p.id', '=', 'rp.fk_politica')
                     ->where('r.id', $idRendicion)
                     ->lock('for update of r')
                     ->first([
                         'r.id',
                         'r.estado',
-                        'r.nivel_aprobacion',
                         'rp.fk_uss',
-                        'p.fk_aprobador1',
-                        'p.fk_aprobador2',
                     ]);
 
                 if (!$rendicion) {
@@ -181,23 +262,48 @@ class Aprobacion extends Model
                     return "La rendición ya no está pendiente de aprobación";
                 }
 
-                // respaldo: el mantenedor de politicas ya impide que el aprobador sea rendidor de la politica
+                // respaldo: el envio valida que el rendidor no este en el flujo
                 /*
                 if ((int) $rendicion->fk_uss === (int) $fk_uss) {
                     return "No puede aprobar su propia rendición";
                 }
                 */
-                if (!$this->esAprobadorActual($fk_uss, $rendicion)) {
+
+                $aprobadores = $conn->table('rediciones.rendicion_aprobador')
+                    ->where('fk_rendicion', $idRendicion)
+                    ->orderBy('orden')
+                    ->lockForUpdate()
+                    ->get(['id', 'fk_uss', 'aprobado']);
+
+                // le toca al de menor orden sin resolver
+                $actual = $aprobadores->first(fn ($a) => $a->aprobado === null);
+
+                if (!$actual) {
+                    return "La rendición no tiene aprobadores pendientes";
+                }
+
+                if ((int) $actual->fk_uss !== (int) $fk_uss) {
                     return "No tiene permiso para aprobar esta rendición";
                 }
 
-                $conn->table('rediciones.rendicion')
-                    ->where('id', $idRendicion)
+                $conn->table('rediciones.rendicion_aprobador')
+                    ->where('id', $actual->id)
                     ->update([
-                        'estado'         => Rendicion::ESTADO_RENDICION_APROBADA,
-                        'fk_aprobador'   => $fk_uss,
-                        'fecha_aprobado' => now(),
+                        'aprobado'         => true,
+                        'fecha_resolucion' => now(),
                     ]);
+
+                // si no quedan aprobadores sin resolver, la rendicion queda aprobada
+                $final = $aprobadores->filter(fn ($a) => $a->aprobado === null && (int) $a->id !== (int) $actual->id)->isEmpty();
+
+                if ($final) {
+                    $conn->table('rediciones.rendicion')
+                        ->where('id', $idRendicion)
+                        ->update([
+                            'estado'         => Rendicion::ESTADO_RENDICION_APROBADA,
+                            'fecha_aprobado' => now(),
+                        ]);
+                }
 
                 return null;
             });
@@ -208,7 +314,12 @@ class Aprobacion extends Model
             }
 
             // fuera de la transaccion: solo se notifica si la aprobacion quedo guardada
-            (new NotificacionGasto)->rendicionAprobada($idRendicion);
+            // ultimo aprobador: al rendidor; si no, al siguiente aprobador
+            if ($final) {
+                (new NotificacionGasto)->rendicionAprobada($idRendicion);
+            } else {
+                (new NotificacionGasto)->rendicionEnviada($idRendicion);
+            }
 
             $rendicion = $this->queryAprobaciones($conn)
                 ->where('r.id', $idRendicion)
@@ -216,7 +327,12 @@ class Aprobacion extends Model
 
             $gastos = $this->getGastosPorRendicion($conn, [$idRendicion]);
 
-            $dataReturn["rendicion"] = $this->formatAprobacion($rendicion, $gastos);
+            // copia del flujo ya con la fila del usuario resuelta
+            $aprobadores = $this->getAprobadoresPorRendicion($conn, [$idRendicion]);
+
+            $dataReturn["rendicion"] = $this->formatAprobacion($rendicion, $gastos) + [
+                "aprobadores" => $aprobadores->get($idRendicion, []),
+            ];
             $dataReturn["val"] = true;
 
         } catch (\Throwable $e) {
@@ -230,8 +346,9 @@ class Aprobacion extends Model
 
     // $fk_uss es el id de user_system_core (el aprobador)
     // $datos ya viene validado en formato por el controlador; aqui se validan las reglas de negocio
-    // rechaza una rendicion enviada; solo la rechaza el aprobador del nivel actual
-    // registra fk_aprobador, fecha_rechazo y motivo_rechazo (sin espacios al inicio ni al final; obligatorio)
+    // rechaza una rendicion enviada; solo rechaza el aprobador al que le toca (menor orden con aprobado null)
+    // su fila queda aprobado false y fecha_resolucion; los aprobadores siguientes quedan sin resolver
+    // la rendicion pasa a rechazada con fecha_rechazo y motivo_rechazo (sin espacios al inicio ni al final; obligatorio)
     // los gastos no cambian (siguen en_rendicion); el rendidor la corrige con corregirRendicion o la elimina
     // no se filtra por politica activa (igual que getAprobaciones)
     public function rechazarRendicion($fk_uss, $datos){
@@ -259,16 +376,11 @@ class Aprobacion extends Model
 
                 // se bloquea solo la fila de la rendicion para que no se apruebe o rechace a la vez desde otro dispositivo
                 $rendicion = $conn->table('rediciones.rendicion as r')
-                    ->join('rediciones.rendidor_politica as rp', 'rp.id', '=', 'r.fk_rendidor')
-                    ->join('rediciones.politica as p', 'p.id', '=', 'rp.fk_politica')
                     ->where('r.id', $idRendicion)
                     ->lock('for update of r')
                     ->first([
                         'r.id',
                         'r.estado',
-                        'r.nivel_aprobacion',
-                        'p.fk_aprobador1',
-                        'p.fk_aprobador2',
                     ]);
 
                 if (!$rendicion) {
@@ -279,15 +391,34 @@ class Aprobacion extends Model
                     return "La rendición ya no está pendiente de aprobación";
                 }
 
-                if (!$this->esAprobadorActual($fk_uss, $rendicion)) {
+                $aprobadores = $conn->table('rediciones.rendicion_aprobador')
+                    ->where('fk_rendicion', $idRendicion)
+                    ->orderBy('orden')
+                    ->lockForUpdate()
+                    ->get(['id', 'fk_uss', 'aprobado']);
+
+                // le toca al de menor orden sin resolver
+                $actual = $aprobadores->first(fn ($a) => $a->aprobado === null);
+
+                if (!$actual) {
+                    return "La rendición no tiene aprobadores pendientes";
+                }
+
+                if ((int) $actual->fk_uss !== (int) $fk_uss) {
                     return "No tiene permiso para rechazar esta rendición";
                 }
+
+                $conn->table('rediciones.rendicion_aprobador')
+                    ->where('id', $actual->id)
+                    ->update([
+                        'aprobado'         => false,
+                        'fecha_resolucion' => now(),
+                    ]);
 
                 $conn->table('rediciones.rendicion')
                     ->where('id', $idRendicion)
                     ->update([
                         'estado'         => Rendicion::ESTADO_RENDICION_RECHAZADA,
-                        'fk_aprobador'   => $fk_uss,
                         'fecha_rechazo'  => now(),
                         'motivo_rechazo' => $motivo,
                     ]);
@@ -309,7 +440,12 @@ class Aprobacion extends Model
 
             $gastos = $this->getGastosPorRendicion($conn, [$idRendicion]);
 
-            $dataReturn["rendicion"] = $this->formatAprobacion($rendicion, $gastos);
+            // copia del flujo ya con la fila del usuario resuelta
+            $aprobadores = $this->getAprobadoresPorRendicion($conn, [$idRendicion]);
+
+            $dataReturn["rendicion"] = $this->formatAprobacion($rendicion, $gastos) + [
+                "aprobadores" => $aprobadores->get($idRendicion, []),
+            ];
             $dataReturn["val"] = true;
 
         } catch (\Throwable $e) {
@@ -319,33 +455,6 @@ class Aprobacion extends Model
         }
 
         return $dataReturn;
-    }
-
-    // $r trae estado, fk_aprobador y nivel_aprobacion de la rendicion, y fk_aprobador1 y fk_aprobador2 de su politica
-    private function puedeVerRendicion($fk_uss, $r){
-
-        if ($r->fk_aprobador !== null && (int) $r->fk_aprobador === (int) $fk_uss) {
-            return true;
-        }
-
-        if ($r->estado !== Rendicion::ESTADO_RENDICION_ENVIADA) {
-            return false;
-        }
-
-        return $this->esAprobadorActual($fk_uss, $r);
-    }
-
-    // el usuario es hoy el aprobador del nivel de la rendicion (nivel 1 -> fk_aprobador1, nivel 2 -> fk_aprobador2)
-    // $r trae nivel_aprobacion de la rendicion, y fk_aprobador1 y fk_aprobador2 de su politica
-    private function esAprobadorActual($fk_uss, $r){
-
-        $aprobadorActual = match ((int) $r->nivel_aprobacion) {
-            Rendicion::NIVEL_APROBACION_1 => $r->fk_aprobador1,
-            Rendicion::NIVEL_APROBACION_2 => $r->fk_aprobador2,
-            default => null,
-        };
-
-        return $aprobadorActual !== null && (int) $aprobadorActual === (int) $fk_uss;
     }
 
     // rendiciones con su politica y el usuario rendidor; sin filtro de usuario: quien la use debe restringirla
@@ -367,7 +476,6 @@ class Aprobacion extends Model
                 'r.motivo_rechazo',
                 'r.fecha_pago',
                 'r.fecha_envio',
-                'r.nivel_aprobacion',
                 DB::raw('('.self::SQL_FECHA_REVISION.') as fecha_revision'),
                 'u.nombre as rendidor_nombre',
                 'u.email as rendidor_email',
@@ -391,6 +499,44 @@ class Aprobacion extends Model
             ->map(fn ($lista) => $lista->map(fn ($g) => $modelGasto->formatGasto($g))->values()->all());
     }
 
+    // retorna la copia del flujo (rendicion_aprobador) con nombre y email del aprobador,
+    // ordenada por orden y agrupada por id de rendicion
+    // $idsRendicion ya vienen restringidos a las rendiciones del aprobador
+    private function getAprobadoresPorRendicion($conn, $idsRendicion){
+
+        if (empty($idsRendicion)) {
+            return collect();
+        }
+
+        $users = config('danielCore.tables.users');
+
+        return $conn->table('rediciones.rendicion_aprobador as ra')
+            ->join("$users as u", 'u.id', '=', 'ra.fk_uss')
+            ->whereIn('ra.fk_rendicion', $idsRendicion)
+            ->orderBy('ra.fk_rendicion')
+            ->orderBy('ra.orden')
+            ->get([
+                'ra.id',
+                'ra.fk_rendicion',
+                'ra.fk_uss',
+                'u.nombre',
+                'u.email',
+                'ra.orden',
+                'ra.aprobado',
+                'ra.fecha_resolucion',
+            ])
+            ->groupBy('fk_rendicion')
+            ->map(fn ($lista) => $lista->map(fn ($a) => [
+                "id" => $a->id,
+                "fk_uss" => $a->fk_uss,
+                "nombre" => $a->nombre,
+                "email" => $a->email,
+                "orden" => $a->orden,
+                "aprobado" => $a->aprobado,
+                "fecha_resolucion" => $a->fecha_resolucion,
+            ])->values()->all());
+    }
+
     private function formatAprobacion($r, $gastos){
         return [
             "id" => $r->id,
@@ -402,7 +548,6 @@ class Aprobacion extends Model
             "motivo_rechazo" => $r->motivo_rechazo,
             "fecha_pago" => $r->fecha_pago,
             "fecha_envio" => $r->fecha_envio,
-            "nivel_aprobacion" => $r->nivel_aprobacion === null ? null : (int) $r->nivel_aprobacion,
             "fecha_revision" => $r->fecha_revision,
             "rendidor" => [
                 "nombre" => $r->rendidor_nombre,

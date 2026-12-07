@@ -19,6 +19,7 @@ class Catalogo extends Model
             "politicas" => [],
             "monedas" => [],
             "tarifa_km" => null,
+            "tipos_documento" => [],
         ];
 
         try {
@@ -27,6 +28,7 @@ class Catalogo extends Model
             $dataReturn["politicas"] = $this->getPoliticas($conn, $fk_uss);
             $dataReturn["monedas"] = $this->getMonedas($conn);
             $dataReturn["tarifa_km"] = $this->getTarifaKm($conn);
+            $dataReturn["tipos_documento"] = $this->getTiposDocumento($conn);
             $dataReturn["val"] = true;
 
         } catch (\Throwable $e) {
@@ -117,6 +119,13 @@ class Catalogo extends Model
         return $conn->table('rediciones.moneda')
             ->orderBy('id')
             ->get(['id', 'sigla', 'nombre']);
+    }
+
+    // tipos de documento de los gastos de monto (boleta, factura)
+    private function getTiposDocumento($conn){
+        return $conn->table('rediciones.tipo_documento')
+            ->orderBy('id')
+            ->get(['id', 'nombre']);
     }
 
     // tarifa vigente: la activa; si hubiera mas de una, la creada mas recientemente

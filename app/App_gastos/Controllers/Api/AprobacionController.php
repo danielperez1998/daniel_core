@@ -21,12 +21,48 @@ class AprobacionController
         if($result["val"]){
             return response()->json([
                 "pendientes" => $result["pendientes"],
-                "revisadas" => $result["revisadas"],
             ], 200);
         }else{
             return response()->json([
                 "message" => $result["message"],
             ], 409);
+        }
+    }
+
+    // historial de rendiciones revisadas por el usuario, paginado por cursor (scroll infinito)
+    public function getAprobacionesRevisadas(Request $request){
+
+        $user = Auth::user();
+        /** @var \App\Core\Models\Usuario $user */
+
+        $validator = Validator::make($request->all(), [
+            'cursor' => 'nullable|string',
+            'limite' => 'nullable|integer|min:1|max:'.Aprobacion::MAX_POR_PAGINA,
+        ], [
+            'cursor.string'  => 'El cursor no es válido',
+            'limite.integer' => 'El límite debe estar entre 1 y '.Aprobacion::MAX_POR_PAGINA,
+            'limite.min'     => 'El límite debe estar entre 1 y '.Aprobacion::MAX_POR_PAGINA,
+            'limite.max'     => 'El límite debe estar entre 1 y '.Aprobacion::MAX_POR_PAGINA,
+        ]);
+
+        if($validator->fails()){
+            return response()->json([
+                "message" => $validator->errors()->first(),
+            ], 422);
+        }
+
+        $modelAprobacion = new Aprobacion;
+        $result = $modelAprobacion->getAprobacionesRevisadas($user->id, $validator->validated());
+
+        if($result["val"]){
+            return response()->json([
+                "rendiciones" => $result["rendiciones"],
+                "next_cursor" => $result["next_cursor"],
+            ], 200);
+        }else{
+            return response()->json([
+                "message" => $result["message"],
+            ], $result["status"]);
         }
     }
 

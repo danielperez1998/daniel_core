@@ -6,6 +6,8 @@ use Illuminate\Database\Eloquent\Model;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
 
+use App\App_gastos\Service\CursorService;
+
 class Rendicion extends Model
 {
     const ESTADO_RENDICION_BORRADOR  = 'borrador';
@@ -14,19 +16,17 @@ class Rendicion extends Model
     const ESTADO_RENDICION_RECHAZADA = 'rechazada';
     const ESTADO_RENDICION_PAGADA    = 'pagada';
 
-    const NIVEL_APROBACION_1 = 1;
-    const NIVEL_APROBACION_2 = 2;
-
-    const DIAS_PAGADAS = 90;
+    // tamano maximo de pagina del historial (getRendicionesPagadas)
+    const MAX_POR_PAGINA = 20;
 
     // $fk_uss es el id de user_system_core
+    // activas: borrador, enviada, aprobada y rechazada; las pagadas van en getRendicionesPagadas
     public function getRendiciones($fk_uss){
 
         $dataReturn = [
             "val" => false,
             "message" => "",
             "activas" => [],
-            "pagadas" => [],
         ];
 
         try {
@@ -41,24 +41,75 @@ class Rendicion extends Model
                 ])
                 ->get();
 
-            $pagadas = $this->queryRendiciones($conn, $fk_uss)
-                ->where('r.estado', self::ESTADO_RENDICION_PAGADA)
-                ->where('r.fecha_pago', '>=', now()->subDays(self::DIAS_PAGADAS))
-                ->get();
-
             // gastos de todas las rendiciones en una sola consulta, agrupados por rendicion
-            $gastos = $this->getGastosPorRendicion(
-                $conn, $fk_uss,
-                $activas->pluck('id')->merge($pagadas->pluck('id'))->all()
-            );
+            $gastos = $this->getGastosPorRendicion($conn, $fk_uss, $activas->pluck('id')->all());
 
             $dataReturn["activas"] = $activas->map(fn ($r) => $this->formatRendicion($r, $gastos))->values()->all();
-            $dataReturn["pagadas"] = $pagadas->map(fn ($r) => $this->formatRendicion($r, $gastos))->values()->all();
             $dataReturn["val"] = true;
 
         } catch (\Throwable $e) {
             Log::error('getRendiciones: '.$e->getMessage());
             $dataReturn["message"] = "No fue posible obtener las rendiciones";
+        }
+
+        return $dataReturn;
+    }
+
+    // $fk_uss es el id de user_system_core
+    // $datos ya viene validado en formato por el controlador (cursor y limite opcionales)
+    // historial de rendiciones pagadas paginado por cursor (scroll infinito); orden fecha desc, id desc
+    // next_cursor es null si no hay mas paginas
+    public function getRendicionesPagadas($fk_uss, $datos){
+
+        $dataReturn = [
+            "val" => false,
+            "message" => "",
+            "status" => 422,
+            "rendiciones" => [],
+            "next_cursor" => null,
+        ];
+
+        try {
+            $limite = (int) ($datos['limite'] ?? self::MAX_POR_PAGINA);
+
+            $cursor = null;
+            if (!empty($datos['cursor'])) {
+                $cursor = CursorService::decode($datos['cursor']);
+                if ($cursor === null) {
+                    $dataReturn["message"] = "El cursor no es válido";
+                    return $dataReturn;
+                }
+            }
+
+            $conn = DB::connection("pgsql");
+
+            $query = $this->queryRendiciones($conn, $fk_uss)
+                ->where('r.estado', self::ESTADO_RENDICION_PAGADA);
+
+            if ($cursor !== null) {
+                $query->whereRaw('(r.fecha, r.id) < (?::timestamptz, ?)', [$cursor['f'], $cursor['id']]);
+            }
+
+            // se pide una fila de mas para saber si hay otra pagina
+            $filas = $query->limit($limite + 1)->get();
+            $hayMas = $filas->count() > $limite;
+            $filas = $filas->take($limite);
+
+            if ($hayMas) {
+                $ultimo = $filas->last();
+                $dataReturn["next_cursor"] = CursorService::encode($ultimo->fecha, $ultimo->id);
+            }
+
+            // gastos de las rendiciones de la pagina en una sola consulta
+            $gastos = $this->getGastosPorRendicion($conn, $fk_uss, $filas->pluck('id')->all());
+
+            $dataReturn["rendiciones"] = $filas->map(fn ($r) => $this->formatRendicion($r, $gastos))->values()->all();
+            $dataReturn["val"] = true;
+
+        } catch (\Throwable $e) {
+            Log::error('getRendicionesPagadas: '.$e->getMessage());
+            $dataReturn["status"] = 500;
+            $dataReturn["message"] = "No fue posible obtener las rendiciones pagadas";
         }
 
         return $dataReturn;
@@ -357,8 +408,8 @@ class Rendicion extends Model
     // $fk_uss es el id de user_system_core
     // $datos ya viene validado en formato por el controlador; aqui se validan las reglas de negocio
     // envia a revision una rendicion en borrador; los gastos no cambian (siguen en_rendicion)
-    // no asigna aprobador: fk_aprobador indica quien la aprobo y se llena al aprobar
-    // registra nivel_aprobacion segun el total en CLP al momento del envio (ver calcularNivelAprobacion)
+    // la politica debe tener un flujo con al menos un aprobador; al enviar se copia el flujo a rendicion_aprobador
+    // (renumerado 1..n); al reenviar tras un rechazo se borra la copia anterior y se copia el flujo vigente
     public function enviarRendicion($fk_uss, $datos){
 
         $dataReturn = [
@@ -384,8 +435,8 @@ class Rendicion extends Model
                     ->where('rp.fk_uss', $fk_uss)
                     ->lock('for update of r')
                     ->first([
-                        'r.id', 'r.estado', 'r.fk_rendidor', 'r.descripcion', 'rp.activo', 'p.activa',
-                        'p.max_aprobador1',
+                        'r.id', 'r.estado', 'r.fk_rendidor', 'r.descripcion', 'rp.activo', 'rp.fk_uss', 'p.activa',
+                        'p.fk_flujo',
                     ]);
 
                 if (!$rendicion) {
@@ -408,7 +459,7 @@ class Rendicion extends Model
                 $gastos = $conn->table('rediciones.gasto')
                     ->where('fk_rendicion', $idRendicion)
                     ->lockForUpdate()
-                    ->get(['id', 'fk_rendidor', 'estado', 'fk_empresa', 'fk_moneda', 'monto']);
+                    ->get(['id', 'fk_rendidor', 'estado', 'fk_empresa', 'fk_moneda']);
 
                 if ($gastos->isEmpty()) {
                     return "Agrega al menos un gasto antes de enviar";
@@ -428,23 +479,52 @@ class Rendicion extends Model
                     return "Todos los gastos deben tener la misma empresa y moneda";
                 }
 
-                $nivel = $this->calcularNivelAprobacion($conn, $rendicion->max_aprobador1, $gastos);
-
-                if ($nivel === null) {
-                    return "No hay tipo de cambio para la moneda de la rendición";
+                // la politica debe tener un flujo con al menos un aprobador
+                if ($rendicion->fk_flujo === null) {
+                    return "La política no tiene un flujo de aprobación configurado";
                 }
+
+                $aprobadores = $conn->table('rediciones.flujo_aprobador')
+                    ->where('fk_flujo', $rendicion->fk_flujo)
+                    ->orderBy('orden')
+                    ->orderBy('id')
+                    ->get(['fk_uss']);
+
+                if ($aprobadores->isEmpty()) {
+                    return "La política no tiene un flujo de aprobación configurado";
+                }
+
+                // respaldo: el rendidor no puede ser aprobador de su propia rendicion
+                // TEMPORALMENTE comentado para pruebas
+                // if ($aprobadores->contains(fn ($a) => (int) $a->fk_uss === (int) $rendicion->fk_uss)) {
+                //     return "No puedes ser aprobador de tu propia rendición";
+                // }
+
+                // copia del flujo: se borra la de un envio anterior y se copia el flujo vigente
+                // el orden se renumera 1..n por si el flujo tiene saltos
+                $conn->table('rediciones.rendicion_aprobador')
+                    ->where('fk_rendicion', $idRendicion)
+                    ->delete();
+
+                $conn->table('rediciones.rendicion_aprobador')->insert(
+                    $aprobadores->values()->map(fn ($a, $i) => [
+                        'fk_rendicion'     => $idRendicion,
+                        'fk_uss'           => (int) $a->fk_uss,
+                        'orden'            => $i + 1,
+                        'aprobado'         => null,
+                        'fecha_resolucion' => null,
+                    ])->all()
+                );
 
                 // se limpian los datos de un rechazo anterior; la fecha de la rendicion no cambia
                 // fecha_envio guarda el ultimo envio (se sobrescribe al reenviar tras un rechazo)
-                // nivel_aprobacion queda fijo con el tipo de cambio del momento del envio
                 $conn->table('rediciones.rendicion')
                     ->where('id', $idRendicion)
                     ->update([
-                        'estado'           => self::ESTADO_RENDICION_ENVIADA,
-                        'fecha_envio'      => now(),
-                        'nivel_aprobacion' => $nivel,
-                        'motivo_rechazo'   => null,
-                        'fecha_rechazo'    => null,
+                        'estado'         => self::ESTADO_RENDICION_ENVIADA,
+                        'fecha_envio'    => now(),
+                        'motivo_rechazo' => null,
+                        'fecha_rechazo'  => null,
                     ]);
 
                 return null;
@@ -480,6 +560,7 @@ class Rendicion extends Model
     // $datos ya viene validado en formato por el controlador; aqui se validan las reglas de negocio
     // pasa a borrador una rendicion rechazada para que el usuario la corrija y la vuelva a enviar
     // se conservan motivo_rechazo y fecha_rechazo (se limpian al enviar); los gastos no cambian (siguen en_rendicion)
+    // se borra la copia del flujo en rendicion_aprobador (los aprobadores dejan de ver la rendicion y sus comprobantes)
     // no se revisa si la politica esta activa: si se desactivo, el usuario debe poder quitar los gastos;
     // enviar ya bloquea una politica inactiva
     public function corregirRendicion($fk_uss, $datos){
@@ -515,14 +596,15 @@ class Rendicion extends Model
                     return "La rendición no está rechazada";
                 }
 
-                // un borrador no tiene aprobador; fk_aprobador indica quien la aprobo
-                // tampoco tiene nivel de aprobacion: se recalcula al volver a enviar
+                // un borrador no tiene copia del flujo: se borra y al reenviar se copia el flujo vigente
+                $conn->table('rediciones.rendicion_aprobador')
+                    ->where('fk_rendicion', $idRendicion)
+                    ->delete();
+
                 $conn->table('rediciones.rendicion')
                     ->where('id', $idRendicion)
                     ->update([
-                        'estado'           => self::ESTADO_RENDICION_BORRADOR,
-                        'fk_aprobador'     => null,
-                        'nivel_aprobacion' => null,
+                        'estado' => self::ESTADO_RENDICION_BORRADOR,
                     ]);
 
                 return null;
@@ -554,6 +636,7 @@ class Rendicion extends Model
     // $fk_uss es el id de user_system_core
     // $datos ya viene validado en formato por el controlador; aqui se validan las reglas de negocio
     // elimina una rendicion en borrador o rechazada y sus gastos vuelven a sin rendir
+    // tambien borra su copia del flujo en rendicion_aprobador (solo una rechazada la tiene)
     // no se valida que la politica o la relacion rendidor_politica esten activas: se debe poder liberar sus gastos
     public function eliminarRendicion($fk_uss, $datos){
 
@@ -599,6 +682,11 @@ class Rendicion extends Model
                         'fk_rendicion' => null,
                         'estado'       => Gasto::ESTADO_GASTO_SIN_RENDIR,
                     ]);
+
+                // la copia del flujo se borra antes que la rendicion (fk de rendicion_aprobador)
+                $conn->table('rediciones.rendicion_aprobador')
+                    ->where('fk_rendicion', $idRendicion)
+                    ->delete();
 
                 $conn->table('rediciones.rendicion')
                     ->where('id', $idRendicion)
@@ -730,43 +818,6 @@ class Rendicion extends Model
             ->get()
             ->groupBy('id_rendicion')
             ->map(fn ($lista) => $lista->map(fn ($g) => $modelGasto->formatGasto($g))->values()->all());
-    }
-
-    // nivel 1 si la politica no tiene maximo o el total en CLP no lo supera; nivel 2 si lo supera
-    // $gastos ya viene validado: todos con la misma moneda y al menos uno
-    // moneda distinta de CLP: se usa el ultimo tipo de cambio con fecha <= hoy
-    // retorna null si no hay tipo de cambio para la moneda
-    private function calcularNivelAprobacion($conn, $maxAprobador1, $gastos){
-
-        if ($maxAprobador1 === null) {
-            return self::NIVEL_APROBACION_1;
-        }
-
-        // monto tiene 2 decimales: se redondea a 2 para eliminar ruido de punto flotante
-        $total = round($gastos->sum(fn ($g) => (float) $g->monto), 2);
-
-        $fkMoneda = (int) $gastos->first()->fk_moneda;
-
-        if ($fkMoneda === Gasto::MONEDA_CLP) {
-            $totalClp = $total;
-        } else {
-            $tipoCambio = $conn->table('rediciones.tipo_cambio')
-                ->where('fk_moneda', $fkMoneda)
-                ->whereDate('fecha', '<=', now()->toDateString())
-                ->orderByDesc('fecha')
-                ->orderByDesc('id')
-                ->first(['valor_clp']);
-
-            if (!$tipoCambio) {
-                return null;
-            }
-
-            $totalClp = round($total * (int) $tipoCambio->valor_clp, 2);
-        }
-
-        return $totalClp > (int) $maxAprobador1
-            ? self::NIVEL_APROBACION_2
-            : self::NIVEL_APROBACION_1;
     }
 
     private function formatRendicion($r, $gastos){

@@ -19,21 +19,11 @@ class CatalogoController
         $result = $modelCatalogo->getCatalogo($user->id);
 
         if($result["val"]){
-
-            $data = [
-                "politicas" => $result["politicas"],
-                "monedas"   => $result["monedas"],
-                "tarifa_km" => $result["tarifa_km"],
-            ];
-
-            logger()->info(
-                "Respuesta configuración:\n" .
-                json_encode($data, JSON_PRETTY_PRINT | JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES)
-            );
             return response()->json([
                 "politicas" => $result["politicas"],
                 "monedas" => $result["monedas"],
                 "tarifa_km" => $result["tarifa_km"],
+                "tipos_documento" => $result["tipos_documento"],
             ], 200);
         }else{
             return response()->json([

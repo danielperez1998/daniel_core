@@ -6,6 +6,8 @@ use Illuminate\Database\Eloquent\Model;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
 
+use App\App_gastos\Service\CursorService;
+
 class Gasto extends Model
 {
     const ESTADO_GASTO_SIN_RENDIR   = 'sin_rendir';
@@ -15,45 +17,99 @@ class Gasto extends Model
     const TIPO_GASTO_MONTO     = 1;
     const TIPO_GASTO_DISTANCIA = 2;
 
+    // ids de rediciones.tipo_documento; solo los gastos de monto llevan tipo de documento
+    const TIPO_DOC_BOLETA  = 1;
+    const TIPO_DOC_FACTURA = 2;
+
     // ids de rediciones.moneda (tabla sincronizada de gesvaldivieso)
     const MONEDA_CLP = 9001;
     const MONEDA_USD = 9002;
 
     const MONTO_MAXIMO = 99999999.99; // numeric(10, 2)
 
-    const DIAS_PAGADOS = 90;
+    // tamano maximo de pagina del historial (getGastosPagados)
+    const MAX_POR_PAGINA = 20;
 
     // $fk_uss es el id de user_system_core
+    // activos: sin rendir y en rendicion; los pagados van en getGastosPagados
     public function getGastos($fk_uss){
 
         $dataReturn = [
             "val" => false,
             "message" => "",
             "activos" => [],
-            "pagados" => [],
         ];
 
         try {
             $conn = DB::connection("pgsql");
 
-            // activos: sin rendir y en rendicion
             $activos = $this->queryGastos($conn, $fk_uss)
                 ->whereIn('g.estado', [self::ESTADO_GASTO_SIN_RENDIR, self::ESTADO_GASTO_EN_RENDICION])
                 ->get();
 
-            // pagados: se filtra por fecha de pago de la rendicion, no por fecha de creacion del gasto
-            $pagados = $this->queryGastos($conn, $fk_uss)
-                ->where('g.estado', self::ESTADO_GASTO_PAGADO)
-                ->where('r.fecha_pago', '>=', now()->subDays(self::DIAS_PAGADOS))
-                ->get();
-
             $dataReturn["activos"] = $activos->map(fn ($g) => $this->formatGasto($g))->values()->all();
-            $dataReturn["pagados"] = $pagados->map(fn ($g) => $this->formatGasto($g))->values()->all();
             $dataReturn["val"] = true;
 
         } catch (\Throwable $e) {
             Log::error('getGastos: '.$e->getMessage());
             $dataReturn["message"] = "No fue posible obtener los gastos";
+        }
+
+        return $dataReturn;
+    }
+
+    // $fk_uss es el id de user_system_core
+    // $datos ya viene validado en formato por el controlador (cursor y limite opcionales)
+    // historial de gastos pagados paginado por cursor (scroll infinito); orden fecha_gasto desc, id desc
+    // next_cursor es null si no hay mas paginas
+    public function getGastosPagados($fk_uss, $datos){
+
+        $dataReturn = [
+            "val" => false,
+            "message" => "",
+            "status" => 422,
+            "gastos" => [],
+            "next_cursor" => null,
+        ];
+
+        try {
+            $limite = (int) ($datos['limite'] ?? self::MAX_POR_PAGINA);
+
+            $cursor = null;
+            if (!empty($datos['cursor'])) {
+                $cursor = CursorService::decode($datos['cursor']);
+                if ($cursor === null) {
+                    $dataReturn["message"] = "El cursor no es válido";
+                    return $dataReturn;
+                }
+            }
+
+            $conn = DB::connection("pgsql");
+
+            $query = $this->queryGastos($conn, $fk_uss)
+                ->where('g.estado', self::ESTADO_GASTO_PAGADO);
+
+            if ($cursor !== null) {
+                $query->whereRaw('(g.fecha_gasto, g.id) < (?::date, ?)', [$cursor['f'], $cursor['id']]);
+            }
+
+            // se pide una fila de mas para saber si hay otra pagina
+            $filas = $query->limit($limite + 1)->get();
+            $hayMas = $filas->count() > $limite;
+            $filas = $filas->take($limite);
+
+            if ($hayMas) {
+                $ultimo = $filas->last();
+                $dataReturn["next_cursor"] = CursorService::encode($ultimo->fecha_gasto, $ultimo->id);
+            }
+
+            $dataReturn["gastos"] = $filas->map(fn ($g) => $this->formatGasto($g))->values()->all();
+            $dataReturn["val"] = true;
+
+        } catch (\Throwable $e) {
+            Log::error('getGastosPagados: '.$e->getMessage());
+            $dataReturn["status"] = 500;
+            $dataReturn["message"] = "No fue posible obtener los gastos pagados";
         }
 
         return $dataReturn;
@@ -103,6 +159,7 @@ class Gasto extends Model
                 $id = $conn->table('rediciones.gasto')->insertGetId([
                     'fk_rendidor'   => $rendidor->id,
                     'fk_tipo_gasto' => self::TIPO_GASTO_MONTO,
+                    'fk_tipo_documento' => $datos['fk_tipo_documento'],
                     'fk_cuenta'     => $datos['fk_cuenta'],
                     'fk_empresa'    => $datos['fk_empresa'],
                     'fk_moneda'     => $datos['fk_moneda'],
@@ -419,6 +476,7 @@ class Gasto extends Model
                     $conn->table('rediciones.gasto')
                         ->where('id', $idGasto)
                         ->update([
+                            'fk_tipo_documento' => $datos['fk_tipo_documento'],
                             'fk_cuenta'   => $datos['fk_cuenta'],
                             'fk_empresa'  => $datos['fk_empresa'],
                             'fk_moneda'   => $fk_moneda,
@@ -663,6 +721,7 @@ class Gasto extends Model
             ->leftJoin('rediciones.cuenta_gasto as c', 'c.id', '=', 'g.fk_cuenta')
             ->leftJoin('rediciones.empresa as e', 'e.id', '=', 'g.fk_empresa')
             ->leftJoin('rediciones.moneda as m', 'm.id', '=', 'g.fk_moneda')
+            ->leftJoin('rediciones.tipo_documento as td', 'td.id', '=', 'g.fk_tipo_documento')
             ->orderByDesc('g.fecha_gasto')
             ->orderByDesc('g.id')
             ->select([
@@ -694,6 +753,8 @@ class Gasto extends Model
                 'm.id as moneda_id',
                 'm.sigla as moneda_sigla',
                 'm.nombre as moneda_nombre',
+                'td.id as tipo_documento_id',
+                'td.nombre as tipo_documento_nombre',
             ]);
     }
 
@@ -731,6 +792,11 @@ class Gasto extends Model
                 "id" => $g->moneda_id,
                 "sigla" => $g->moneda_sigla,
                 "nombre" => $g->moneda_nombre,
+            ],
+            // null en gastos de distancia y en gastos de monto anteriores al tipo de documento
+            "tipo_documento" => $g->tipo_documento_id === null ? null : [
+                "id" => $g->tipo_documento_id,
+                "nombre" => $g->tipo_documento_nombre,
             ],
         ];
     }

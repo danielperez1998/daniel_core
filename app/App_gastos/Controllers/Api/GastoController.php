@@ -24,12 +24,48 @@ class GastoController
         if($result["val"]){
             return response()->json([
                 "activos" => $result["activos"],
-                "pagados" => $result["pagados"],
             ], 200);
         }else{
             return response()->json([
                 "message" => $result["message"],
             ], 409);
+        }
+    }
+
+    // historial de gastos pagados paginado por cursor (scroll infinito)
+    public function getGastosPagados(Request $request){
+
+        $user = Auth::user();
+        /** @var \App\Core\Models\Usuario $user */
+
+        $validator = Validator::make($request->all(), [
+            'cursor' => 'nullable|string',
+            'limite' => 'nullable|integer|min:1|max:'.Gasto::MAX_POR_PAGINA,
+        ], [
+            'cursor.string'  => 'El cursor no es válido',
+            'limite.integer' => 'El límite debe estar entre 1 y '.Gasto::MAX_POR_PAGINA,
+            'limite.min'     => 'El límite debe estar entre 1 y '.Gasto::MAX_POR_PAGINA,
+            'limite.max'     => 'El límite debe estar entre 1 y '.Gasto::MAX_POR_PAGINA,
+        ]);
+
+        if($validator->fails()){
+            return response()->json([
+                "message" => $validator->errors()->first(),
+            ], 422);
+        }
+
+        $modelGasto = new Gasto;
+        $result = $modelGasto->getGastosPagados($user->id, $validator->validated());
+
+        if($result["val"]){
+            return response()->json([
+                "gastos" => $result["gastos"],
+                "next_cursor" => $result["next_cursor"],
+            ], 200);
+        }else{
+            return response()->json([
+                "message" => $result["message"],
+            ], $result["status"]);
         }
     }
 
@@ -253,6 +289,7 @@ class GastoController
             'fk_cuenta'     => 'required|integer',
             'fk_empresa'    => 'required|integer',
             'fk_moneda'     => 'required|integer',
+            'fk_tipo_documento' => 'required|integer|in:'.Gasto::TIPO_DOC_BOLETA.','.Gasto::TIPO_DOC_FACTURA,
             'fecha_gasto'   => 'required|date_format:Y-m-d|before_or_equal:today',
             'monto'         => 'required|numeric|gt:0|max:99999999.99',
             'proveedor'     => 'nullable|string|max:255',
@@ -288,6 +325,9 @@ class GastoController
             'comprobante.max'             => 'El comprobante no puede superar los 2 MB',
             'fk_moneda.required'          => 'Debe seleccionar una moneda',
             'fk_moneda.integer'           => 'La moneda seleccionada no es válida',
+            'fk_tipo_documento.required'  => 'Debe seleccionar el tipo de documento',
+            'fk_tipo_documento.integer'   => 'El tipo de documento seleccionado no es válido',
+            'fk_tipo_documento.in'        => 'El tipo de documento seleccionado no es válido',
             'fecha_gasto.required'        => 'Debe indicar la fecha del gasto',
             'fecha_gasto.date_format'     => 'La fecha del gasto no es válida',
             'fecha_gasto.before_or_equal' => 'La fecha del gasto no puede ser posterior a hoy',
