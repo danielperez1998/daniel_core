@@ -31,6 +31,7 @@ Route::middleware(['auth:sanctum', 'Action:4'])->group(function () { // rendicio
     Route::post('corregirRendicion', [RendicionController::class, 'corregirRendicion']);
     Route::post('eliminarRendicion', [RendicionController::class, 'eliminarRendicion']);
     Route::post('editarDescripcionRendicion', [RendicionController::class, 'editarDescripcionRendicion']);
+    Route::post('recordarAprobador', [RendicionController::class, 'recordarAprobador']);
 });
 
 use App\App_gastos\Controllers\Api\AprobacionController;

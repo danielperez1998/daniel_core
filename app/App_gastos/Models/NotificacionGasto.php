@@ -50,6 +50,42 @@ class NotificacionGasto extends Model
         }
     }
 
+    // easter egg: copia de rendicionEnviada, solo si la rendicion esta enviada
+    // al aprobador al que le toca: menor orden sin resolver en rendicion_aprobador
+    public function recordarAprobador($idRendicion){
+        try {
+            $r = $this->getRendicion($idRendicion);
+            if (!$r) {
+                return;
+            }
+
+            if ($r->estado !== Rendicion::ESTADO_RENDICION_ENVIADA) {
+                return;
+            }
+
+            $aprobador = DB::connection("pgsql")
+                ->table('rediciones.rendicion_aprobador')
+                ->where('fk_rendicion', $idRendicion)
+                ->whereNull('aprobado')
+                ->orderBy('orden')
+                ->value('fk_uss');
+
+            if ($aprobador === null) {
+                Log::warning('NotificacionGasto::recordarAprobador: la rendicion no tiene aprobadores pendientes', [
+                    'id_rendicion' => $idRendicion,
+                ]);
+                return;
+            }
+
+            $cuerpo = $r->rendidor_nombre . "\n" . $this->getTotal($idRendicion);
+
+            (new Notificacion)->registrar((int) $aprobador, self::APP, 'Nueva rendición por aprobar', $cuerpo, ["tipo" => "new_aprobar", "id_rendicion" => (string) $idRendicion]);
+
+        } catch (\Throwable $e) {
+            Log::warning('NotificacionGasto::recordarAprobador: '.$e->getMessage(), ['id_rendicion' => $idRendicion]);
+        }
+    }
+
     // al rendidor
     public function rendicionAprobada($idRendicion){
         try {
@@ -102,6 +138,7 @@ class NotificacionGasto extends Model
                 'r.id',
                 'r.descripcion',
                 'r.motivo_rechazo',
+                'r.estado',
                 'rp.fk_uss as fk_rendidor_uss',
                 'u.nombre as rendidor_nombre',
             ]);

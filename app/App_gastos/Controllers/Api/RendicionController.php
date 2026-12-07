@@ -4,8 +4,10 @@ namespace App\App_gastos\Controllers\Api;
 
 use Illuminate\Http\Request;
 use App\App_gastos\Models\Rendicion;
+use App\App_gastos\Models\NotificacionGasto;
 
 use Illuminate\Support\Facades\Auth;
+use Illuminate\Support\Facades\RateLimiter;
 use Illuminate\Support\Facades\Validator;
 
 class RendicionController
@@ -367,6 +369,20 @@ class RendicionController
                 "message" => $result["message"],
             ], $result["status"]);
         }
+    }
+
+    // easter egg: re-notifica al aprobador al que le toca; siempre 200
+    // limite: 1 vez cada 10 minutos por usuario
+    public function recordarAprobador(Request $request){
+
+        $key = 'recordar-aprobador:' . Auth::id();
+
+        if (!RateLimiter::tooManyAttempts($key, 1)) {
+            RateLimiter::hit($key, 600);
+            (new NotificacionGasto)->recordarAprobador((int) $request->input('id_rendicion'));
+        }
+
+        return response()->json(["success" => true], 200);
     }
 
 }
