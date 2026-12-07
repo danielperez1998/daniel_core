@@ -66,6 +66,39 @@ class AprobacionController
         }
     }
 
+    // una rendicion pendiente o ya revisada por el usuario
+    public function getAprobacion(Request $request){
+
+        $user = Auth::user();
+        /** @var \App\Core\Models\Usuario $user */
+
+        $validator = Validator::make($request->all(), [
+            'id_rendicion' => 'required|integer',
+        ], [
+            'id_rendicion.required' => 'Debe indicar la rendición',
+            'id_rendicion.integer'  => 'La rendición indicada no es válida',
+        ]);
+
+        if($validator->fails()){
+            return response()->json([
+                "message" => $validator->errors()->first(),
+            ], 422);
+        }
+
+        $modelAprobacion = new Aprobacion;
+        $result = $modelAprobacion->getAprobacion($user->id, (int) $request->input('id_rendicion'));
+
+        if($result["val"]){
+            return response()->json([
+                "rendicion" => $result["rendicion"],
+            ], 200);
+        }else{
+            return response()->json([
+                "message" => $result["message"],
+            ], $result["status"]);
+        }
+    }
+
     // comprobante de un gasto de una rendicion que el usuario aprueba o reviso; solo lectura
     public function getComprobanteAprobacion(Request $request){
 

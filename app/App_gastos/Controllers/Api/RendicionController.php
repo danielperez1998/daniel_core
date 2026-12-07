@@ -68,6 +68,39 @@ class RendicionController
         }
     }
 
+    // una rendicion del usuario en cualquier estado
+    public function getRendicion(Request $request){
+
+        $user = Auth::user();
+        /** @var \App\Core\Models\Usuario $user */
+
+        $validator = Validator::make($request->all(), [
+            'id_rendicion' => 'required|integer',
+        ], [
+            'id_rendicion.required' => 'Debe indicar la rendición',
+            'id_rendicion.integer'  => 'La rendición indicada no es válida',
+        ]);
+
+        if($validator->fails()){
+            return response()->json([
+                "message" => $validator->errors()->first(),
+            ], 422);
+        }
+
+        $modelRendicion = new Rendicion;
+        $result = $modelRendicion->getRendicion($user->id, (int) $request->input('id_rendicion'));
+
+        if($result["val"]){
+            return response()->json([
+                "rendicion" => $result["rendicion"],
+            ], 200);
+        }else{
+            return response()->json([
+                "message" => $result["message"],
+            ], $result["status"]);
+        }
+    }
+
     public function crearRendicion(Request $request){
 
         $user = Auth::user();

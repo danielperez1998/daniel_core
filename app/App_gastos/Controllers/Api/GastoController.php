@@ -69,6 +69,34 @@ class GastoController
         }
     }
 
+    // un gasto del usuario en cualquier estado
+    public function getGasto(Request $request){
+
+        $user = Auth::user();
+        /** @var \App\Core\Models\Usuario $user */
+
+        $validator = $this->validarIdGasto($request);
+
+        if($validator->fails()){
+            return response()->json([
+                "message" => $validator->errors()->first(),
+            ], 422);
+        }
+
+        $modelGasto = new Gasto;
+        $result = $modelGasto->getGasto($user->id, (int) $request->input('id_gasto'));
+
+        if($result["val"]){
+            return response()->json([
+                "gasto" => $result["gasto"],
+            ], 200);
+        }else{
+            return response()->json([
+                "message" => $result["message"],
+            ], $result["status"]);
+        }
+    }
+
     public function crearGastoMonto(Request $request){
 
         $user = Auth::user();

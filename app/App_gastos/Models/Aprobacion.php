@@ -61,7 +61,9 @@ class Aprobacion extends Model
             // copia del flujo de cada rendicion (rendicion_aprobador) ordenada por orden
             $aprobadores = $this->getAprobadoresPorRendicion($conn, $pendientes->pluck('id')->all());
 
+            // fecha_resolucion siempre null: el paso del usuario aun no se resuelve (mismo formato que getAprobacionesRevisadas)
             $dataReturn["pendientes"] = $pendientes->map(fn ($r) => $this->formatAprobacion($r, $gastos) + [
+                "fecha_resolucion" => null,
                 "aprobadores" => $aprobadores->get($r->id, []),
             ])->values()->all();
             $dataReturn["val"] = true;
@@ -159,8 +161,83 @@ class Aprobacion extends Model
     }
 
     // $fk_uss es el id de user_system_core (el aprobador)
+    // una rendicion que el usuario ve en getAprobaciones (pendiente: enviada y le toca)
+    // o en getAprobacionesRevisadas (enviada, aprobada, rechazada o pagada con su paso resuelto)
+    // mismo formato que ambas; fecha_resolucion es null si su paso aun no se resuelve
+    // 404 en cualquier otro caso: no existe, no es aprobador, esta en borrador o aun no le toca
+    // no se filtra por politica activa
+    public function getAprobacion($fk_uss, $idRendicion){
+
+        $dataReturn = [
+            "val" => false,
+            "message" => "",
+            "status" => 404,
+            "rendicion" => null,
+        ];
+
+        try {
+            $conn = DB::connection("pgsql");
+
+            $rendicion = $this->queryAprobaciones($conn)
+                ->join('rediciones.rendicion_aprobador as ra', function ($join) use ($fk_uss) {
+                    $join->on('ra.fk_rendicion', '=', 'r.id')
+                        ->where('ra.fk_uss', '=', $fk_uss);
+                })
+                ->addSelect('ra.fecha_resolucion')
+                ->where('r.id', $idRendicion)
+                ->where(function ($q) {
+                    // revisada: el usuario resolvio su paso (no se ve en borrador)
+                    $q->where(function ($q1) {
+                        $q1->whereNotNull('ra.aprobado')
+                            ->whereIn('r.estado', [
+                                Rendicion::ESTADO_RENDICION_ENVIADA,
+                                Rendicion::ESTADO_RENDICION_APROBADA,
+                                Rendicion::ESTADO_RENDICION_RECHAZADA,
+                                Rendicion::ESTADO_RENDICION_PAGADA,
+                            ]);
+                    })
+                    // pendiente: enviada y le toca (no hay un aprobador anterior sin resolver)
+                    ->orWhere(function ($q2) {
+                        $q2->whereNull('ra.aprobado')
+                            ->where('r.estado', Rendicion::ESTADO_RENDICION_ENVIADA)
+                            ->whereNotExists(function ($q3) {
+                                $q3->select(DB::raw(1))
+                                    ->from('rediciones.rendicion_aprobador as ra2')
+                                    ->whereColumn('ra2.fk_rendicion', 'ra.fk_rendicion')
+                                    ->whereNull('ra2.aprobado')
+                                    ->whereColumn('ra2.orden', '<', 'ra.orden');
+                            });
+                    });
+                })
+                ->first();
+
+            if (!$rendicion) {
+                $dataReturn["message"] = "La rendición no está disponible";
+                return $dataReturn;
+            }
+
+            $gastos = $this->getGastosPorRendicion($conn, [$rendicion->id]);
+            $aprobadores = $this->getAprobadoresPorRendicion($conn, [$rendicion->id]);
+
+            $dataReturn["rendicion"] = $this->formatAprobacion($rendicion, $gastos) + [
+                "fecha_resolucion" => $rendicion->fecha_resolucion,
+                "aprobadores" => $aprobadores->get($rendicion->id, []),
+            ];
+            $dataReturn["val"] = true;
+
+        } catch (\Throwable $e) {
+            Log::error('getAprobacion: '.$e->getMessage());
+            $dataReturn["status"] = 500;
+            $dataReturn["message"] = "No fue posible obtener la rendición";
+        }
+
+        return $dataReturn;
+    }
+
+    // $fk_uss es el id de user_system_core (el aprobador)
     // puede ver el comprobante si participa en la aprobacion de la rendicion del gasto
-    // (tiene una fila en rendicion_aprobador; no importa el orden, si ya resolvio ni el estado)
+    // (tiene una fila en rendicion_aprobador; no importa el orden ni si ya resolvio)
+    // no puede si la rendicion esta en borrador (vino de un rechazo y el rendidor la esta corrigiendo)
     public function getComprobanteAprobacion($fk_uss, $idGasto){
 
         $dataReturn = [
@@ -180,10 +257,17 @@ class Aprobacion extends Model
                     'g.id',
                     'g.fk_tipo_gasto',
                     'r.id as id_rendicion',
+                    'r.estado',
                 ]);
 
             if (!$gasto) {
                 $dataReturn["message"] = "El gasto no existe o no pertenece a una rendición";
+                return $dataReturn;
+            }
+
+            // un borrador que vino de un rechazo conserva la copia del flujo, pero el rendidor lo esta corrigiendo
+            if ($gasto->estado === Rendicion::ESTADO_RENDICION_BORRADOR) {
+                $dataReturn["message"] = "No tiene permiso para ver este comprobante";
                 return $dataReturn;
             }
 

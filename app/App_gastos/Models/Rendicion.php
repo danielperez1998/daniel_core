@@ -43,8 +43,9 @@ class Rendicion extends Model
 
             // gastos de todas las rendiciones en una sola consulta, agrupados por rendicion
             $gastos = $this->getGastosPorRendicion($conn, $fk_uss, $activas->pluck('id')->all());
+            $aprobadores = $this->getAprobadoresPorRendicion($conn, $activas->pluck('id')->all());
 
-            $dataReturn["activas"] = $activas->map(fn ($r) => $this->formatRendicion($r, $gastos))->values()->all();
+            $dataReturn["activas"] = $activas->map(fn ($r) => $this->formatRendicion($r, $gastos, $aprobadores))->values()->all();
             $dataReturn["val"] = true;
 
         } catch (\Throwable $e) {
@@ -102,14 +103,54 @@ class Rendicion extends Model
 
             // gastos de las rendiciones de la pagina en una sola consulta
             $gastos = $this->getGastosPorRendicion($conn, $fk_uss, $filas->pluck('id')->all());
+            $aprobadores = $this->getAprobadoresPorRendicion($conn, $filas->pluck('id')->all());
 
-            $dataReturn["rendiciones"] = $filas->map(fn ($r) => $this->formatRendicion($r, $gastos))->values()->all();
+            $dataReturn["rendiciones"] = $filas->map(fn ($r) => $this->formatRendicion($r, $gastos, $aprobadores))->values()->all();
             $dataReturn["val"] = true;
 
         } catch (\Throwable $e) {
             Log::error('getRendicionesPagadas: '.$e->getMessage());
             $dataReturn["status"] = 500;
             $dataReturn["message"] = "No fue posible obtener las rendiciones pagadas";
+        }
+
+        return $dataReturn;
+    }
+
+    // $fk_uss es el id de user_system_core
+    // una rendicion del usuario en cualquier estado, con el mismo formato que getRendiciones
+    // 404 si no existe o no es del usuario
+    public function getRendicion($fk_uss, $idRendicion){
+
+        $dataReturn = [
+            "val" => false,
+            "message" => "",
+            "status" => 404,
+            "rendicion" => null,
+        ];
+
+        try {
+            $conn = DB::connection("pgsql");
+
+            $rendicion = $this->queryRendiciones($conn, $fk_uss)
+                ->where('r.id', $idRendicion)
+                ->first();
+
+            if (!$rendicion) {
+                $dataReturn["message"] = "La rendición no está disponible";
+                return $dataReturn;
+            }
+
+            $gastos = $this->getGastosPorRendicion($conn, $fk_uss, [$rendicion->id]);
+            $aprobadores = $this->getAprobadoresPorRendicion($conn, [$rendicion->id]);
+
+            $dataReturn["rendicion"] = $this->formatRendicion($rendicion, $gastos, $aprobadores);
+            $dataReturn["val"] = true;
+
+        } catch (\Throwable $e) {
+            Log::error('getRendicion: '.$e->getMessage());
+            $dataReturn["status"] = 500;
+            $dataReturn["message"] = "No fue posible obtener la rendición";
         }
 
         return $dataReturn;
@@ -199,8 +240,9 @@ class Rendicion extends Model
                 ->first();
 
             $gastos = $this->getGastosPorRendicion($conn, $fk_uss, [$resultado]);
+            $aprobadores = $this->getAprobadoresPorRendicion($conn, [$resultado]);
 
-            $dataReturn["rendicion"] = $this->formatRendicion($rendicion, $gastos);
+            $dataReturn["rendicion"] = $this->formatRendicion($rendicion, $gastos, $aprobadores);
             $dataReturn["val"] = true;
 
         } catch (\Throwable $e) {
@@ -280,8 +322,9 @@ class Rendicion extends Model
                 ->first();
 
             $gastos = $this->getGastosPorRendicion($conn, $fk_uss, [$idRendicion]);
+            $aprobadores = $this->getAprobadoresPorRendicion($conn, [$idRendicion]);
 
-            $dataReturn["rendicion"] = $this->formatRendicion($rendicion, $gastos);
+            $dataReturn["rendicion"] = $this->formatRendicion($rendicion, $gastos, $aprobadores);
             $dataReturn["val"] = true;
 
         } catch (\Throwable $e) {
@@ -392,8 +435,9 @@ class Rendicion extends Model
                 ->first();
 
             $gastos = $this->getGastosPorRendicion($conn, $fk_uss, [$idRendicion]);
+            $aprobadores = $this->getAprobadoresPorRendicion($conn, [$idRendicion]);
 
-            $dataReturn["rendicion"] = $this->formatRendicion($rendicion, $gastos);
+            $dataReturn["rendicion"] = $this->formatRendicion($rendicion, $gastos, $aprobadores);
             $dataReturn["val"] = true;
 
         } catch (\Throwable $e) {
@@ -543,8 +587,9 @@ class Rendicion extends Model
                 ->first();
 
             $gastos = $this->getGastosPorRendicion($conn, $fk_uss, [$idRendicion]);
+            $aprobadores = $this->getAprobadoresPorRendicion($conn, [$idRendicion]);
 
-            $dataReturn["rendicion"] = $this->formatRendicion($rendicion, $gastos);
+            $dataReturn["rendicion"] = $this->formatRendicion($rendicion, $gastos, $aprobadores);
             $dataReturn["val"] = true;
 
         } catch (\Throwable $e) {
@@ -560,7 +605,8 @@ class Rendicion extends Model
     // $datos ya viene validado en formato por el controlador; aqui se validan las reglas de negocio
     // pasa a borrador una rendicion rechazada para que el usuario la corrija y la vuelva a enviar
     // se conservan motivo_rechazo y fecha_rechazo (se limpian al enviar); los gastos no cambian (siguen en_rendicion)
-    // se borra la copia del flujo en rendicion_aprobador (los aprobadores dejan de ver la rendicion y sus comprobantes)
+    // se conserva la copia del flujo en rendicion_aprobador (el rendidor ve quien rechazo junto al motivo);
+    // en borrador los aprobadores no ven la rendicion ni sus comprobantes
     // no se revisa si la politica esta activa: si se desactivo, el usuario debe poder quitar los gastos;
     // enviar ya bloquea una politica inactiva
     public function corregirRendicion($fk_uss, $datos){
@@ -596,11 +642,7 @@ class Rendicion extends Model
                     return "La rendición no está rechazada";
                 }
 
-                // un borrador no tiene copia del flujo: se borra y al reenviar se copia el flujo vigente
-                $conn->table('rediciones.rendicion_aprobador')
-                    ->where('fk_rendicion', $idRendicion)
-                    ->delete();
-
+                // se conserva la copia del flujo del envio rechazado; al reenviar se reemplaza por el flujo vigente
                 $conn->table('rediciones.rendicion')
                     ->where('id', $idRendicion)
                     ->update([
@@ -620,8 +662,9 @@ class Rendicion extends Model
                 ->first();
 
             $gastos = $this->getGastosPorRendicion($conn, $fk_uss, [$idRendicion]);
+            $aprobadores = $this->getAprobadoresPorRendicion($conn, [$idRendicion]);
 
-            $dataReturn["rendicion"] = $this->formatRendicion($rendicion, $gastos);
+            $dataReturn["rendicion"] = $this->formatRendicion($rendicion, $gastos, $aprobadores);
             $dataReturn["val"] = true;
 
         } catch (\Throwable $e) {
@@ -636,7 +679,7 @@ class Rendicion extends Model
     // $fk_uss es el id de user_system_core
     // $datos ya viene validado en formato por el controlador; aqui se validan las reglas de negocio
     // elimina una rendicion en borrador o rechazada y sus gastos vuelven a sin rendir
-    // tambien borra su copia del flujo en rendicion_aprobador (solo una rechazada la tiene)
+    // tambien borra su copia del flujo en rendicion_aprobador (la tiene una rechazada o un borrador que vino de un rechazo)
     // no se valida que la politica o la relacion rendidor_politica esten activas: se debe poder liberar sus gastos
     public function eliminarRendicion($fk_uss, $datos){
 
@@ -770,8 +813,9 @@ class Rendicion extends Model
                 ->first();
 
             $gastos = $this->getGastosPorRendicion($conn, $fk_uss, [$idRendicion]);
+            $aprobadores = $this->getAprobadoresPorRendicion($conn, [$idRendicion]);
 
-            $dataReturn["rendicion"] = $this->formatRendicion($rendicion, $gastos);
+            $dataReturn["rendicion"] = $this->formatRendicion($rendicion, $gastos, $aprobadores);
             $dataReturn["val"] = true;
 
         } catch (\Throwable $e) {
@@ -801,6 +845,9 @@ class Rendicion extends Model
                 'r.descripcion',
                 'r.motivo_rechazo',
                 'r.fecha_pago',
+                'r.fecha_envio',
+                'r.fecha_aprobado',
+                'r.fecha_rechazo',
             ]);
     }
 
@@ -820,7 +867,45 @@ class Rendicion extends Model
             ->map(fn ($lista) => $lista->map(fn ($g) => $modelGasto->formatGasto($g))->values()->all());
     }
 
-    private function formatRendicion($r, $gastos){
+    // retorna la copia del flujo (rendicion_aprobador) con nombre y email del aprobador,
+    // ordenada por orden y agrupada por id de rendicion (un borrador nuevo no tiene copia: queda []; uno que vino de un rechazo trae el flujo rechazado)
+    // $idsRendicion ya vienen restringidos a las rendiciones del usuario
+    private function getAprobadoresPorRendicion($conn, $idsRendicion){
+
+        if (empty($idsRendicion)) {
+            return collect();
+        }
+
+        $users = config('danielCore.tables.users');
+
+        return $conn->table('rediciones.rendicion_aprobador as ra')
+            ->join("$users as u", 'u.id', '=', 'ra.fk_uss')
+            ->whereIn('ra.fk_rendicion', $idsRendicion)
+            ->orderBy('ra.fk_rendicion')
+            ->orderBy('ra.orden')
+            ->get([
+                'ra.id',
+                'ra.fk_rendicion',
+                'ra.fk_uss',
+                'u.nombre',
+                'u.email',
+                'ra.orden',
+                'ra.aprobado',
+                'ra.fecha_resolucion',
+            ])
+            ->groupBy('fk_rendicion')
+            ->map(fn ($lista) => $lista->map(fn ($a) => [
+                "id" => $a->id,
+                "fk_uss" => $a->fk_uss,
+                "nombre" => $a->nombre,
+                "email" => $a->email,
+                "orden" => $a->orden,
+                "aprobado" => $a->aprobado,
+                "fecha_resolucion" => $a->fecha_resolucion,
+            ])->values()->all());
+    }
+
+    private function formatRendicion($r, $gastos, $aprobadores){
         return [
             "id" => $r->id,
             "id_rendidor_politica" => $r->id_rendidor_politica,
@@ -830,7 +915,11 @@ class Rendicion extends Model
             "descripcion" => $r->descripcion,
             "motivo_rechazo" => $r->motivo_rechazo,
             "fecha_pago" => $r->fecha_pago,
+            "fecha_envio" => $r->fecha_envio,
+            "fecha_aprobado" => $r->fecha_aprobado,
+            "fecha_rechazo" => $r->fecha_rechazo,
             "gastos" => $gastos->get($r->id, []),
+            "aprobadores" => $aprobadores->get($r->id, []),
         ];
     }
 

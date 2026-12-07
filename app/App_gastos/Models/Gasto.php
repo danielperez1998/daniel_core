@@ -116,6 +116,42 @@ class Gasto extends Model
     }
 
     // $fk_uss es el id de user_system_core
+    // un gasto del usuario en cualquier estado, con el mismo formato que getGastos
+    // 404 si no existe o no es del usuario
+    public function getGasto($fk_uss, $idGasto){
+
+        $dataReturn = [
+            "val" => false,
+            "message" => "",
+            "status" => 404,
+            "gasto" => null,
+        ];
+
+        try {
+            $conn = DB::connection("pgsql");
+
+            $gasto = $this->queryGastos($conn, $fk_uss)
+                ->where('g.id', $idGasto)
+                ->first();
+
+            if (!$gasto) {
+                $dataReturn["message"] = "El gasto no está disponible";
+                return $dataReturn;
+            }
+
+            $dataReturn["gasto"] = $this->formatGasto($gasto);
+            $dataReturn["val"] = true;
+
+        } catch (\Throwable $e) {
+            Log::error('getGasto: '.$e->getMessage());
+            $dataReturn["status"] = 500;
+            $dataReturn["message"] = "No fue posible obtener el gasto";
+        }
+
+        return $dataReturn;
+    }
+
+    // $fk_uss es el id de user_system_core
     // $datos ya viene validado en formato por el controlador; aqui se validan las reglas de negocio
     public function crearGastoMonto($fk_uss, $datos){
 
@@ -766,6 +802,11 @@ class Gasto extends Model
             "politica" => $g->politica_nombre,
             "politica_activa" => (bool) $g->politica_activa,
             "fk_tipo_gasto" => $g->fk_tipo_gasto,
+            // boleta o factura; null en gastos de distancia y en gastos de monto anteriores al tipo de documento
+            "tipo_documento" => $g->tipo_documento_id === null ? null : [
+                "id" => $g->tipo_documento_id,
+                "nombre" => $g->tipo_documento_nombre,
+            ],
             "estado" => $g->estado,
             "proveedor" => $g->proveedor,
             "monto" => $g->monto,
@@ -792,11 +833,6 @@ class Gasto extends Model
                 "id" => $g->moneda_id,
                 "sigla" => $g->moneda_sigla,
                 "nombre" => $g->moneda_nombre,
-            ],
-            // null en gastos de distancia y en gastos de monto anteriores al tipo de documento
-            "tipo_documento" => $g->tipo_documento_id === null ? null : [
-                "id" => $g->tipo_documento_id,
-                "nombre" => $g->tipo_documento_nombre,
             ],
         ];
     }

@@ -28,7 +28,9 @@ ESTADOS DE RENDICIÓN
    - El revisor la rechazó.
    - Solo lectura: no se pueden agregar, quitar ni editar gastos.
    - Para corregirla se pasa a Borrador con "Corregir rendición" (corregirRendicion).
-     Se borra la copia del flujo (rendicion_aprobador); al reenviar se copia el flujo vigente.
+     Se conserva la copia del flujo (rendicion_aprobador) junto al motivo y la fecha de rechazo:
+     el rendidor ve en el borrador quién aprobó y quién rechazó. Al reenviar se reemplaza por el flujo vigente.
+     Mientras está en borrador, los aprobadores no la ven en getAprobacionesRevisadas ni pueden ver sus comprobantes.
    - Se puede eliminar directamente, sin pasar a Borrador (eliminarRendicion): sus gastos
      vuelven a "Sin rendir" y se pierde el motivo, la fecha de rechazo y la copia del flujo.
 
@@ -60,10 +62,14 @@ APROBACIÓN (getAprobaciones)
   (el usuario aprobó y faltan otros); la app la distingue por estado = enviada.
   Orden fecha_resolucion (la de la fila del usuario en rendicion_aprobador) descendente, id descendente.
   Cada rendición trae además fecha_resolucion.
+- getAprobaciones también trae fecha_resolucion (siempre null: el paso del usuario aún no se resuelve).
+- getAprobacion (id_rendicion): una rendición, solo si el usuario la vería en getAprobaciones (pendiente)
+  o en getAprobacionesRevisadas (revisada). Mismo formato que ambas, con fecha_resolucion (null si está pendiente).
+  404 en otro caso: no existe, no es aprobador, está en borrador o aún no le toca.
 - fecha_revision: fecha_aprobado si está aprobada o pagada, fecha_rechazo si está rechazada, null si está pendiente.
 - Los gastos van con el mismo formato que getGastos (Gasto::queryGastosBase + formatGasto).
 - getComprobanteAprobacion: el aprobador ve el comprobante de un gasto si participa en la aprobación de su rendición
-  (tiene una fila en rendicion_aprobador; no importa el orden, si ya resolvió ni el estado).
+  (tiene una fila en rendicion_aprobador; no importa el orden ni si ya resolvió), salvo que la rendición esté en borrador.
   Solo lectura; usa Gasto::leerComprobante (el más reciente, solo gastos de monto).
 - aprobarRendicion: solo una rendición enviada, y solo aprueba el aprobador al que le toca
   (menor orden con aprobado null en rendicion_aprobador). No se filtra por politica.activa.
@@ -92,6 +98,16 @@ HISTORIAL CON CURSOR (scroll infinito)
 - Paginación por keyset (Service/CursorService): el cursor es base64 de la fecha de orden y el id del último elemento;
   la siguiente página trae (fecha, id) menor al del cursor. next_cursor es null si no hay más páginas.
 - Cursor inválido: 422 "El cursor no es válido".
+
+
+DETALLE POR ID (cualquier estado)
+
+- getRendicion (Action:4, id_rendicion): una rendición del usuario (fk_rendidor -> rendidor_politica.fk_uss)
+  en cualquier estado, mismo formato que getRendiciones (con gastos y aprobadores). Retorna rendicion.
+- getGasto (Action:4, id_gasto): un gasto del usuario en cualquier estado, mismo formato que getGastos
+  (incluye id_rendicion, estado_rendicion y fecha_pago). Retorna gasto.
+- getAprobacion (Action:5): ver APROBACIÓN.
+- 404 "no está disponible" si no existe o no corresponde al usuario; 422 si el id falta o no es entero.
 
 
 ESTADOS DE GASTO
@@ -126,7 +142,9 @@ TIPO DE DOCUMENTO (solo gastos de monto)
 - Catálogo rediciones.tipo_documento: 1 Boleta, 2 Factura (constantes TIPO_DOC_* en el modelo Gasto).
 - gasto.fk_tipo_documento es obligatorio al crear y al editar un gasto de monto (validado con in: en el controlador).
 - Los gastos de distancia no lo llevan (queda null); los gastos de monto anteriores a este campo también pueden venir null.
-- Se retorna en formatGasto como tipo_documento {id, nombre} o null.
+- Se retorna en formatGasto como tipo_documento {id, nombre} o null (junto a fk_tipo_gasto).
+  Lo traen todos los endpoints que muestran gastos (gastos sueltos o dentro de rendicion.gastos[]).
+- La app obtiene los tipos desde getCatalogo (tipos_documento).
 
 los estados se definen como constantes en el modelo y se escriben en minuscula, con _ de separacion y sin tildes
 (gasto: sin_rendir, en_rendicion, pagado | rendicion: borrador, enviada, aprobada, rechazada, pagada)
