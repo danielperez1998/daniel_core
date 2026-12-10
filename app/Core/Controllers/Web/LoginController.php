@@ -12,37 +12,62 @@ use Illuminate\Support\Facades\RateLimiter;
 class LoginController
 {
 
+    // /home de la raiz: el home vive en la spa del core
     public function home(){
-        $user = Auth::user();
-        /** @var \App\Models\DanielCore\Usuario $user */
+        return redirect()->to('/core/app/home');
+    }
 
+    // sistemas a los que el usuario de la sesion tiene al menos una accion
+    public function getSistemas(){
+        $user = Auth::user();
+        /** @var \App\Core\Models\Usuario $user */
 
         $modelUsuario = new Usuario();
 
-        $systems = $modelUsuario->getSystems($user->id);
-
-        return view('core::Home.home',[
-            'systems' => $systems,
-            'usuario' => $user,
-        ]);
+        return response()->json([
+            'sistemas' => $modelUsuario->getSystems($user->id),
+        ],200);
     }
 
+    // /login de la raiz: el login vive en la spa del core
     public function showLogin(){
-  
+        return redirect()->route('coreAppLogin');
+    }
+
+    // /core/app/login: spa del core sin sesion
+    public function viewLoginSpa(){
+
         if(Auth::check()) {
-            $user = Auth::user();
-            /** @var \App\Models\DanielCore\Usuario $user */
-
             return redirect()->route('home');
-        }else{
-
-            $modelUsuario = new Usuario();
-            $origins = $modelUsuario->getAllOrigin();
-
-            return view('core::Login.login_origin', [
-                'arrOrigin' => $origins
-            ]);
         }
+
+        // no-store: el navegador no guarda la spa en cache ni en bfcache; al volver atras la pide de nuevo
+        return response()->view('core::Spa.app', [
+            'sesion' => null,
+        ])->header('Cache-Control', 'no-store, private');
+    }
+
+    // vista de la spa del core con sesion: la usan /app/{any?} y las rutas /app/<seccion>/{any?} de cada Action
+    public function viewSpa(){
+        $user = Auth::user();
+        /** @var \App\Core\Models\Usuario $user */
+
+        // no-store: el navegador no guarda la spa en cache ni en bfcache; al volver atras la pide de nuevo
+        return response()->view('core::Spa.app', [
+            'sesion' => [
+                'usuario' => $user->only(['id', 'nombre', 'email']), // solo lo que la UI necesita
+                'acciones' => session('actions', []),
+            ],
+        ])->header('Cache-Control', 'no-store, private');
+    }
+
+    public function getOrigenes(){
+
+        $modelUsuario = new Usuario();
+
+        return response()->json([
+            'origenes' => $modelUsuario->getOrigenesLogin(),
+        ],200);
     }
 
     public function loginValidate(Request $request){

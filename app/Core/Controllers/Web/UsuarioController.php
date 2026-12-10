@@ -7,7 +7,6 @@ use Illuminate\Http\Request;
 use App\Core\Models\Actions;
 use App\Core\Models\Group;
 use App\Core\Models\Usuario;
-use App\Core\Service\MenuService;
 use Illuminate\Support\Facades\Auth;
 
 class UsuarioController
@@ -159,31 +158,14 @@ class UsuarioController
         ],200);
     }
 
-    public function viewCrudUsuario(Request $request){
-        
-        $user = Auth::user();
-        /** @var \App\Models\DanielCore\Usuario $user */
+    // todas las acciones con el nombre de su sistema, para el arbol de permisos
+    public function getAcciones(){
 
-        $modelUsuario = new Usuario();
         $modelAction = new Actions();
 
-        $origins = $modelUsuario->getAllOrigin();
-        $actions = $modelAction->getAllActions();
-        $arrOrigin = $modelUsuario->getAllOrigin();
-  
-
-        $sesion_actions = $request->attributes->get('actions');        
-        $actionId = $request->attributes->get('action_id');
-        $menuService = new MenuService($sesion_actions, $actionId);
-        $menu = $menuService->getMenuWeb();       
-
-        return view('core::Usuario.usuario', [
-            'arrOrigin' => $origins,
-            'actions' => $actions,
-            'menu' => $menu,
-            'usuario' => $user,//aqui
-        ]);
-        
+        return response()->json([
+            'acciones' => $modelAction->getAllActions(),
+        ],200);
     }
 
 

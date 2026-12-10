@@ -567,7 +567,15 @@ class Usuario extends Authenticatable
             ->select("*")
             ->get();
 
-        return $origin;        
+        return $origin;
+    }
+
+    // origenes para el login: solo lo que la UI necesita, sin api_route ni config
+    public function getOrigenesLogin(){
+        return DB::table(config('danielCore.tables.user_origin'))
+            ->select("id", "nombre")
+            ->orderBy("id")
+            ->get();
     }
 
 

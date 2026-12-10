@@ -12,7 +12,7 @@ class MenuService
         [
             'action_id' => 2,
             'label' => 'Usuarios',
-            'route' => '/usuarios',
+            'route' => '/app/usuarios',
             'permiso' => false,
             'current_id' => false,
             'child' => [

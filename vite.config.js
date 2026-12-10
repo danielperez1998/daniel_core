@@ -2,12 +2,13 @@ import { defineConfig } from 'vite';
 import laravel from 'laravel-vite-plugin';
 import tailwindcss from '@tailwindcss/vite';
 import react from '@vitejs/plugin-react';
+import { fileURLToPath, URL } from 'node:url';
 
 export default defineConfig({
     plugins: [
         laravel({
             input: [
-                'app/Core/Resources/js/app.js',
+                'app/Core/Resources/react_app/main.jsx',
                 'app/App_ordenes/Resources/react_app/main.jsx',
                 'app/App_gastos/Resources/js/app.js',
             ],
@@ -20,6 +21,12 @@ export default defineConfig({
         react(),
         tailwindcss(),
     ],
+    resolve: {
+        alias: {
+            // alias de la carpeta react de cada modulo
+            '@core': fileURLToPath(new URL('./app/Core/Resources/react_app', import.meta.url)),
+        },
+    },
     server: {
         watch: {
             ignored: [

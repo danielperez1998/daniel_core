@@ -11,6 +11,8 @@ use App\Core\Service\MenuService;
 
 Route::post('/json/cerrarSesion', [LoginController::class, 'logout']); // sin sesion
 Route::post('/json/loginValidate', [LoginController::class, 'loginValidate']); // sin sesion
+Route::post('/json/getOrigenes', [LoginController::class, 'getOrigenes']); // sin sesion, origenes del login (id, nombre)
+Route::get('/app/login', [LoginController::class, 'viewLoginSpa'])->name('coreAppLogin'); // sin sesion, antes de /app/{any?}
 
 Route::middleware(['auth'])->group(function (){
     Route::get('/', function () {
@@ -37,10 +39,14 @@ Route::middleware(['auth'])->group(function (){
     });
 });
 
+// spa core (react): cada seccion con permiso propio registra su GET /app/<seccion>/{any?} en su grupo Action
+// ANTES del grupo de /app/{any?}, si no la ruta comodin la captura primero.
+
 //core user mantenedor
 use App\Core\Controllers\Web\UsuarioController;
 Route::middleware(['auth',"Action:2"])->group(function () {// administrar usuarios | core
-    Route::get('/usuarios', [UsuarioController::class, 'viewCrudUsuario'])->name('coreUsuarios');
+    Route::get('/app/usuarios/{any?}', [LoginController::class, 'viewSpa'])->where('any', '.*')->name('coreUsuarios');
+    Route::post('/json/getAcciones', [UsuarioController::class, 'getAcciones']); // todas las acciones con su sistema, para los permisos
     Route::post('/json/getDataUserCrud', [UsuarioController::class, 'getDataUserCrud']);
     Route::post('/json/getDataUserEdit', [UsuarioController::class, 'getDataUserEdit']);
     Route::post('/json/updateUserEdit', [UsuarioController::class, 'updateUserEdit']);
@@ -48,6 +54,11 @@ Route::middleware(['auth',"Action:2"])->group(function () {// administrar usuari
     Route::post('/json/bloquearUsuario', [UsuarioController::class, 'bloquearUsuario']);
     Route::post('/json/desbloquearUsuario', [UsuarioController::class, 'desbloquearUsuario']);
     Route::post('/json/agregarUserMaestro', [UsuarioController::class, 'agregarUserMaestro']);
+});
+
+Route::middleware(['auth'])->group(function () { // spa core (react): home y cualquier otra ruta con solo sesion
+    Route::post('/json/getSistemas', [LoginController::class, 'getSistemas']); // sistemas del usuario para el home
+    Route::get('/app/{any?}', [LoginController::class, 'viewSpa'])->where('any', '.*')->name('coreApp');
 });
 
 Route::middleware(['auth',"Action:3"])->group(function () {
