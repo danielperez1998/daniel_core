@@ -20,6 +20,7 @@ class Gasto extends Model
     // ids de rediciones.tipo_documento; solo los gastos de monto llevan tipo de documento
     const TIPO_DOC_BOLETA  = 1;
     const TIPO_DOC_FACTURA = 2;
+    const TIPO_DOC_RECIBO  = 3;
 
     // ids de rediciones.moneda (tabla sincronizada de gesvaldivieso)
     const MONEDA_CLP = 9001;

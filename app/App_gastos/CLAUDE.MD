@@ -139,7 +139,7 @@ TIPOS DE GASTO (según forma de ingreso)
 
 TIPO DE DOCUMENTO (solo gastos de monto)
 
-- Catálogo rediciones.tipo_documento: 1 Boleta, 2 Factura (constantes TIPO_DOC_* en el modelo Gasto).
+- Catálogo rediciones.tipo_documento: 1 Boleta, 2 Factura, 3 Recibo (constantes TIPO_DOC_* en el modelo Gasto).
 - gasto.fk_tipo_documento es obligatorio al crear y al editar un gasto de monto (validado con in: en el controlador).
 - Los gastos de distancia no lo llevan (queda null); los gastos de monto anteriores a este campo también pueden venir null.
 - Se retorna en formatGasto como tipo_documento {id, nombre} o null (junto a fk_tipo_gasto).

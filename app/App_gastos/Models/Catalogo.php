@@ -121,7 +121,7 @@ class Catalogo extends Model
             ->get(['id', 'sigla', 'nombre']);
     }
 
-    // tipos de documento de los gastos de monto (boleta, factura)
+    // tipos de documento de los gastos de monto (boleta, factura, recibo)
     private function getTiposDocumento($conn){
         return $conn->table('rediciones.tipo_documento')
             ->orderBy('id')

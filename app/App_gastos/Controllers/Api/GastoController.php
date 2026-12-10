@@ -317,7 +317,7 @@ class GastoController
             'fk_cuenta'     => 'required|integer',
             'fk_empresa'    => 'required|integer',
             'fk_moneda'     => 'required|integer',
-            'fk_tipo_documento' => 'required|integer|in:'.Gasto::TIPO_DOC_BOLETA.','.Gasto::TIPO_DOC_FACTURA,
+            'fk_tipo_documento' => 'required|integer|in:'.Gasto::TIPO_DOC_BOLETA.','.Gasto::TIPO_DOC_FACTURA.','.Gasto::TIPO_DOC_RECIBO,
             'fecha_gasto'   => 'required|date_format:Y-m-d|before_or_equal:today',
             'monto'         => 'required|numeric|gt:0|max:99999999.99',
             'proveedor'     => 'nullable|string|max:255',
