@@ -29,6 +29,6 @@ Route::middleware(['auth'])->group(function (){
 
 use App\App_gastos\Controllers\Web\GastoController;
 Route::middleware(['auth', 'Action:4'])->group(function () { // rendicion de gastos web
-    Route::get('/gastos', [GastoController::class, 'viewGastos'])->name('appGastosGastos');
+    Route::get('/gastos/{any?}', [GastoController::class, 'viewGastos'])->where('any', '.*')->name('appGastosGastos');
     Route::post('/json/getGastos', [GastoController::class, 'getGastos']);
 });

@@ -10,7 +10,7 @@ export default defineConfig({
             input: [
                 'app/Core/Resources/react_app/main.jsx',
                 'app/App_ordenes/Resources/react_app/main.jsx',
-                'app/App_gastos/Resources/js/app.js',
+                'app/App_gastos/Resources/react_app/main.jsx',
             ],
             refresh: [
                 'app/Core/Resources/views/**/*.blade.php',
@@ -25,6 +25,8 @@ export default defineConfig({
         alias: {
             // alias de la carpeta react de cada modulo
             '@core': fileURLToPath(new URL('./app/Core/Resources/react_app', import.meta.url)),
+            '@ordenes': fileURLToPath(new URL('./app/App_ordenes/Resources/react_app', import.meta.url)),
+            '@gastos': fileURLToPath(new URL('./app/App_gastos/Resources/react_app', import.meta.url)),
         },
     },
     server: {

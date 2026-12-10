@@ -7,7 +7,7 @@ export default function UsuarioTarjeta({ usuario, seleccionado, ...acciones }) {
     const grupos = (usuario.groups ?? []).map((g) => g.nombre).join(', ');
 
     return (
-        <div className={cn('flex gap-2 rounded-lg border bg-card p-3', seleccionado && 'bg-muted')}>
+        <div className={cn('flex gap-2 rounded-lg border bg-card p-3 shadow-sm', seleccionado && 'bg-muted')}>
             <div className="min-w-0 flex-1">
                 <div className="flex items-center gap-2">
                     <span className="truncate font-medium">{usuario.nombre}</span>

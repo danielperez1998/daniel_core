@@ -10,12 +10,13 @@ export const router = createBrowserRouter(
     [
         // Sin sesión: fuera de MainLayout.
         { path: '/login', element: <Login /> },
-        // Selector de sistemas (/home de la raíz redirige aquí): fuera de MainLayout, no es una sección del Core.
-        { path: '/home', element: <Home /> },
-        // Secciones del Core.
+        // Con menú lateral: selector de sistemas (/home de la raíz redirige aquí) y secciones del Core.
         {
             element: <MainLayout />,
-            children: [{ path: 'usuarios', element: <Usuarios /> }],
+            children: [
+                { path: 'home', element: <Home /> },
+                { path: 'usuarios', element: <Usuarios /> },
+            ],
         },
         { path: '*', element: <Navigate to="/home" replace /> },
     ],

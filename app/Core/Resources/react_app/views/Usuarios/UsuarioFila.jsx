@@ -20,7 +20,7 @@ export default function UsuarioFila({ usuario, seleccionado, ...acciones }) {
             <TableCell className="text-muted-foreground">{usuario.email}</TableCell>
             <TableCell className="max-w-72 text-muted-foreground">
                 <div className="truncate" title={grupos}>
-                    {grupos || '—'}
+                    {grupos || <span className="text-muted-foreground/70">Sin grupos</span>}
                 </div>
             </TableCell>
             <TableCell className="w-12 text-right">

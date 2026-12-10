@@ -21,10 +21,13 @@ class OcController
         $menuService = new MenuService($sesion_actions, $actionId);
         $menu = $menuService->getMenuWeb();
 
-        return view('app_ordenes::Spa.app', [
-            'menu' => $menu,
-            'usuario' => $user,
-        ]);
+        // no-store: el navegador no guarda la spa en cache ni en bfcache; al volver atras la pide de nuevo
+        return response()->view('app_ordenes::Spa.app', [
+            'sesion' => [
+                'usuario' => $user->only(['id', 'nombre', 'email']), // solo lo que la UI necesita
+                'menu' => $menu,
+            ],
+        ])->header('Cache-Control', 'no-store, private');
     }
 
     public function getOc(Request $request){

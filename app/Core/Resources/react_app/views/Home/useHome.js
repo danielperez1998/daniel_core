@@ -2,8 +2,6 @@ import { useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { Box, FileText, Receipt } from 'lucide-react';
 import { getSistemas } from '@core/services/homeService';
-import { useTema } from '@core/hooks/useTema';
-import { useCerrarSesion } from '@core/hooks/useCerrarSesion';
 
 // Ícono, título, texto y url de entrada de cada sistema, por id de la tabla systems.
 // Un sistema que no está aquí se muestra como no configurado y no se puede abrir.
@@ -17,18 +15,15 @@ function armarSistema(sistema) {
     return { id: sistema.id, nombre: sistema.nombre, ...(SISTEMAS[sistema.id] ?? { url: null }) };
 }
 
-// Estado del home: sistemas del usuario, entrada a un sistema, tema y cierre de sesión.
-// Entrar a un sistema y salir recargan la página completa: la navegación entre módulos no es SPA.
+// Estado del home: sistemas del usuario y entrada a un sistema. Tema y cierre de sesión están en el menú lateral.
+// Entrar a un sistema recarga la página completa: la navegación entre módulos no es SPA.
 export function useHome() {
     const [abriendo, setAbriendo] = useState(null); // id del sistema que se está abriendo
-    const { oscuro, cambiarTema } = useTema();
 
     const consulta = useQuery({
         queryKey: ['sistemas'],
         queryFn: async () => (await getSistemas()).data.sistemas.map(armarSistema),
     });
-
-    const { salir, saliendo } = useCerrarSesion();
 
     function abrir(sistema) {
         if (!sistema.url || abriendo) return;
@@ -42,9 +37,5 @@ export function useHome() {
         error: consulta.error?.message ?? null,
         abriendo,
         abrir,
-        oscuro,
-        cambiarTema,
-        salir,
-        saliendo,
     };
 }

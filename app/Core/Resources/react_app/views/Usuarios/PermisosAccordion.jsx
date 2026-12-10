@@ -32,7 +32,7 @@ export default function PermisosAccordion({ acciones, marcados, onAlternar }) {
     const sistemas = agruparPorSistema(acciones);
 
     return (
-        <Accordion multiple className="rounded-lg border bg-card px-4">
+        <Accordion multiple className="rounded-lg border bg-card px-4 shadow-sm">
             {sistemas.map((s) => {
                 const total = s.roles.reduce((n, r) => n + r.acciones.filter((a) => marcados.has(a.id)).length, 0);
                 return (
@@ -46,8 +46,8 @@ export default function PermisosAccordion({ acciones, marcados, onAlternar }) {
                         <AccordionContent>
                             <div className="flex flex-col gap-2">
                                 {s.roles.map((r) => (
-                                    <div key={r.rol} className="rounded-md border bg-muted/40 p-3">
-                                        <div className="mb-2 font-medium">{r.rol}</div>
+                                    <div key={r.rol} className="rounded-md border bg-muted p-3">
+                                        <div className="mb-2 font-semibold">{r.rol}</div>
                                         <div className="flex flex-col gap-2 pl-2">
                                             {r.acciones.map((a) => (
                                                 <Label key={a.id} className="font-normal">

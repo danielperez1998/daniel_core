@@ -1,34 +1,45 @@
-import { createContext, useContext, useMemo, useState } from 'react';
+import { createContext, useContext, useEffect } from 'react';
+import { setExpireHandler } from '../services/apiClient';
 
+// Le entrega a apiClient la función que se ejecuta cuando una petición responde 401 o 419.
+// La ruta está protegida: al recargar, Laravel redirige al login.
+// La sesión la escribe el blade: { usuario: { id, nombre, email } }. El menú lo define layouts/AppSidebar.jsx.
+
+const sesion = JSON.parse(document.getElementById('sesion-data').textContent);
 const SessionContext = createContext(null);
 
-function leerJson(id, defecto) {
-    try {
-        return JSON.parse(document.getElementById(id)?.textContent ?? '') ?? defecto;
-    } catch {
-        return defecto;
-    }
-}
-
 export function SessionProvider({ children }) {
-    const [usuario] = useState(() => leerJson('user-data', {}));
-    const [menu] = useState(() => leerJson('arrMenu-data', []));
-    const [theme, setTheme] = useState(() => document.body.getAttribute('data-bs-theme') || 'light');
+    useEffect(() => {
+        setExpireHandler(() => {
+            setTimeout(() => {
+                window.location.reload();
+            }, 1000);
+        });
 
-    const value = useMemo(() => ({
-        usuario,
-        menu,
-        theme,
-        toggleTheme() {
-            const newTheme = theme === 'light' ? 'dark' : 'light';
-            document.body.setAttribute('data-bs-theme', newTheme);
-            localStorage.setItem('theme', newTheme);
-            setTheme(newTheme);
-        },
-    }), [usuario, menu, theme]);
+        // Si se cierra la sesión en otra pestaña, esta se recarga y Laravel la manda al login.
+        function alCambiar(event) {
+            if (event.key === 'logout') {
+                window.location.reload();
+            }
+        }
+        // Al volver atrás o adelante el navegador puede restaurar la página desde el bfcache con el estado viejo
+        // (spinners de "abriendo", "entrando", "saliendo"). Se recarga para que Laravel decida con la sesión real.
+        function alMostrar(event) {
+            if (event.persisted) {
+                window.location.reload();
+            }
+        }
+
+        window.addEventListener('storage', alCambiar);
+        window.addEventListener('pageshow', alMostrar);
+        return () => {
+            window.removeEventListener('storage', alCambiar);
+            window.removeEventListener('pageshow', alMostrar);
+        };
+    }, []);
 
     return (
-        <SessionContext.Provider value={value}>
+        <SessionContext.Provider value={sesion}>
             {children}
         </SessionContext.Provider>
     );

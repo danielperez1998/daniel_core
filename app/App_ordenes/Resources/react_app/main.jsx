@@ -1,16 +1,10 @@
 import { StrictMode } from 'react';
 import { createRoot } from 'react-dom/client';
-import { BrowserRouter } from 'react-router';
-
-import { SessionProvider } from './context/SessionContext';
-import App from './App';
+import App from './app';
+import './app.css';
 
 createRoot(document.getElementById('root')).render(
     <StrictMode>
-        <SessionProvider>
-            <BrowserRouter basename="/app-oc/ordenes">
-                <App />
-            </BrowserRouter>
-        </SessionProvider>
+        <App />
     </StrictMode>
 );

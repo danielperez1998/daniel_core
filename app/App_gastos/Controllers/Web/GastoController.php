@@ -14,16 +14,20 @@ class GastoController
     public function viewGastos(Request $request){
 
         $user = Auth::user();
+        /** @var \App\Models\DanielCore\Usuario $user */
 
         $sesion_actions = $request->attributes->get('actions');
         $actionId = $request->attributes->get('action_id');
         $menuService = new MenuService($sesion_actions, $actionId);
         $menu = $menuService->getMenuWeb();
 
-        return view('app_gastos::Gastos.gastos', [
-            'menu' => $menu,
-            'usuario' => $user,
-        ]);
+        // no-store: el navegador no guarda la spa en cache ni en bfcache; al volver atras la pide de nuevo
+        return response()->view('app_gastos::Spa.app', [
+            'sesion' => [
+                'usuario' => $user->only(['id', 'nombre', 'email']), // solo lo que la UI necesita
+                'menu' => $menu,
+            ],
+        ])->header('Cache-Control', 'no-store, private');
     }
 
     public function getGastos(Request $request){

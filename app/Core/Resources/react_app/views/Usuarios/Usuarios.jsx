@@ -78,7 +78,7 @@ export default function Usuarios() {
                         itemToStringLabel={(g) => g.nombre}
                         isItemEqualToValue={(a, b) => a.id === b.id}
                     >
-                        <ComboboxTrigger render={<Button variant="outline" className="border-dashed" />}>
+                        <ComboboxTrigger render={<Button variant="outline" />}>
                             <Building2 />
                             Grupo
                             {grupoFiltro && (
@@ -117,7 +117,7 @@ export default function Usuarios() {
                 {u.error && <p className="text-sm text-destructive">{u.error}</p>}
 
                 {/* Tabla en pantallas medianas y grandes */}
-                <div className="hidden rounded-lg border bg-card md:block">
+                <div className="hidden rounded-lg border bg-card shadow-sm md:block">
                     <Table>
                         <TableHeader>
                             <TableRow>

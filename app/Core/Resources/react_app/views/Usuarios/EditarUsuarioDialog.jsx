@@ -1,5 +1,5 @@
 import { Button } from '@core/components/button';
-import { Dialog, DialogClose, DialogContent, DialogFooter, DialogHeader, DialogTitle } from '@core/components/dialog';
+import { Dialog, DialogBody, DialogClose, DialogContent, DialogFooter, DialogHeader, DialogTitle } from '@core/components/dialog';
 import { Spinner } from '@core/components/spinner';
 import { useEditarUsuario } from './useEditarUsuario';
 import FichaUsuario from './FichaUsuario';
@@ -13,15 +13,16 @@ export default function EditarUsuarioDialog({ usuarioId, grupos, onCerrar, onGua
 
     return (
         <Dialog open={usuarioId !== null} onOpenChange={(abierto) => !abierto && onCerrar()}>
-            <DialogContent className="flex max-h-[90vh] flex-col gap-4 sm:max-w-3xl max-sm:top-0 max-sm:left-0 max-sm:h-dvh max-sm:max-h-none max-sm:max-w-none max-sm:translate-x-0 max-sm:translate-y-0 max-sm:rounded-none">
+            <DialogContent className="flex max-h-[90vh] flex-col sm:max-w-3xl max-sm:top-0 max-sm:left-0 max-sm:h-dvh max-sm:max-h-none max-sm:max-w-none max-sm:translate-x-0 max-sm:translate-y-0 max-sm:rounded-none">
                 <DialogHeader>
                     <DialogTitle>Editar usuario</DialogTitle>
                 </DialogHeader>
 
-                <div className="-mx-6 flex flex-1 flex-col gap-6 overflow-y-auto px-6">
+                <DialogBody className="flex-1 gap-6 overflow-y-auto">
                     {e.cargando && (
-                        <div className="flex items-center gap-2 text-muted-foreground">
-                            <Spinner /> Cargando usuario...
+                        <div className="flex min-h-64 flex-col items-center justify-center gap-3 text-muted-foreground">
+                            <Spinner className="size-6" />
+                            Cargando usuario...
                         </div>
                     )}
                     {e.error && <p className="text-destructive">{e.error}</p>}
@@ -40,17 +41,17 @@ export default function EditarUsuarioDialog({ usuarioId, grupos, onCerrar, onGua
                             />
 
                             <section className="flex flex-col gap-2">
-                                <h3 className="font-medium">Grupos</h3>
+                                <h3 className="font-semibold">Grupos</h3>
                                 <GruposChecklist grupos={grupos} marcados={e.gruposMarcados} onAlternar={e.alternarGrupo} />
                             </section>
 
                             <section className="flex flex-col gap-2">
-                                <h3 className="font-medium">Permisos</h3>
+                                <h3 className="font-semibold">Permisos</h3>
                                 <PermisosAccordion acciones={e.acciones} marcados={e.accionesMarcadas} onAlternar={e.alternarAccion} />
                             </section>
                         </>
                     )}
-                </div>
+                </DialogBody>
 
                 <DialogFooter>
                     <DialogClose render={<Button variant="outline" />}>Cerrar</DialogClose>
