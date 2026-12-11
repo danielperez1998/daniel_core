@@ -39,6 +39,11 @@ Route::middleware(['auth', 'Action:3'])->group(function () { // ordenes de compr
     Route::post('/json/rechazarOc', [OcController::class, 'rechazarOcs']);
 });
 
+use App\App_ordenes\Controllers\Web\ApkController;
+Route::middleware(['auth', 'Action:1'])->group(function () { // descarga apk app
+    Route::get('/descargar-apk', [ApkController::class, 'descargarApk'])->name('appOcDescargarApk');
+});
+
 
 Route::get('/test-notification', function () {
     NotifyPendingOrders::dispatch();

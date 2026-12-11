@@ -25,10 +25,13 @@ export function useHome() {
         queryFn: async () => (await getSistemas()).data.sistemas.map(armarSistema),
     });
 
-    function abrir(sistema) {
-        if (!sistema.url || abriendo) return;
+    // Se llama en el clic izquierdo simple sobre el enlace del card: la navegación la hace el propio <a>.
+    function abrir(sistema, e) {
+        if (abriendo) {
+            e?.preventDefault();
+            return;
+        }
         setAbriendo(sistema.id);
-        window.location.href = sistema.url;
     }
 
     return {

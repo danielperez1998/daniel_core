@@ -11,13 +11,22 @@ class Action
     /**
      * Handle an incoming request.
      *
+     * Acepta una o varias acciones (Action:4 o Action:4,5): basta con tener una.
+     * action_id queda con la primera acción de la lista que el usuario tenga.
+     *
      * @param  Closure(Request): (Response)  $next
      */
-    public function handle(Request $request, Closure $next, int $actionId): Response
+    public function handle(Request $request, Closure $next, int ...$actionIds): Response
     {
-        $available = $this->isActionAvailable($actionId, $request);
+        $actionId = null;
+        foreach ($actionIds as $id) {
+            if ($this->isActionAvailable($id, $request)) {
+                $actionId = $id;
+                break;
+            }
+        }
 
-        if (! $available) {
+        if ($actionId === null) {
 
             if ($request->expectsJson()) {
                 return response()->json([

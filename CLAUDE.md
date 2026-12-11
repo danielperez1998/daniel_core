@@ -33,3 +33,5 @@ Route::middleware(['auth', "Action:2"])->group(function () {
     Route::get('/usuarios', [UsuarioController::class, 'viewCrudUsuario'])->name('coreUsuarios');
 });
 ```
+
+- Se pueden pasar varias acciones separadas por coma (`Action:4,5`): basta con tener una. En el request, `action_id` queda con la primera de la lista que el usuario tenga.

@@ -3,8 +3,8 @@ import { Button, buttonVariants } from '@ordenes/components/button';
 import { Card, CardContent, CardDescription, CardFooter, CardHeader, CardTitle } from '@ordenes/components/card';
 import { LogoAndroid, LogoApple } from '@ordenes/components/LogosTiendas';
 
-// URL del APK de Android. Pendiente de definir en el backend: mientras sea null el botón queda deshabilitado.
-const URL_APK = null;
+// URL del APK de Android (ApkController@descargarApk). Si es null el botón queda deshabilitado.
+const URL_APK = '/app-oc/descargar-apk';
 
 const URL_APP_STORE = 'https://apps.apple.com/cl/app/aprobaciones-gv/id6825047535';
 
@@ -42,7 +42,7 @@ export default function AppMovil() {
                     </CardContent>
                     <CardFooter>
                         {URL_APK ? (
-                            <a href={URL_APK} download className={buttonVariants()}>
+                            <a href={URL_APK} className={buttonVariants()}>
                                 <Download />
                                 Descargar APK
                             </a>
